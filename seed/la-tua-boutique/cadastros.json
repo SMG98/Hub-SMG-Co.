@@ -1,0 +1,99 @@
+{
+  "categorias_saida": [
+    "Fornecedor",
+    "Marketing",
+    "Custo Fixo",
+    "Custo Variável",
+    "Custos de Envio",
+    "Gasolina",
+    "Amostras",
+    "Pró-labore",
+    "Gastos Pessoais (Utilizar com ultra exceção)",
+    "Impostos",
+    "Equipamentos",
+    "Outros"
+  ],
+  "canais_entrada": [
+    "TikTok",
+    "Shopee",
+    "Shein",
+    "Mercado Livre",
+    "Instagram",
+    "Site próprio"
+  ],
+  "meios_pagamento": [
+    "PIX",
+    "Débito",
+    "Crédito",
+    "Boleto",
+    "Dinheiro"
+  ],
+  "contas": [
+    "Santander",
+    "Nubank",
+    "BTG",
+    "Inter",
+    "Caixa",
+    "Mercado Pago"
+  ],
+  "fornecedores": [
+    "Jean | Nova Serrana",
+    "NORIVA"
+  ],
+  "refs_produto": [
+    "11.003",
+    "14.000",
+    "2559",
+    "60.001",
+    "K100"
+  ],
+  "status": [
+    "pago",
+    "pendente"
+  ],
+  "tipos_recorrente": [
+    "recorrente",
+    "parcelamento"
+  ],
+  "recorrentes_vistos": [
+    {
+      "recId": "rmsxn4zom6g4",
+      "desc": "Up Seller",
+      "valor": 149.9,
+      "cat": "Custo Fixo",
+      "meses": [
+        "2026-08"
+      ]
+    },
+    {
+      "recId": "rmsxneaktgvq",
+      "desc": "Chat GPT",
+      "valor": 107.54,
+      "cat": "Custo Fixo",
+      "meses": [
+        "2026-08"
+      ]
+    },
+    {
+      "recId": "rmsxnohjem1b",
+      "desc": "Mentoria | Max Cazonato",
+      "valor": 699.7,
+      "cat": "Custo Fixo",
+      "meses": [
+        "2026-08",
+        "2026-10"
+      ]
+    },
+    {
+      "recId": "rmt1jog9f8gw",
+      "desc": "Lidiane | Contabilidade",
+      "valor": 70,
+      "cat": "Custo Fixo",
+      "meses": [
+        "2026-08",
+        "2026-09",
+        "2026-10"
+      ]
+    }
+  ]
+}
