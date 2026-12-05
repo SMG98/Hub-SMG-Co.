@@ -1,0 +1,245 @@
+{
+  "fonte": "backup do painel 05/12/2026 com correções (ver log_alteracoes.csv)",
+  "periodo": {
+    "inicio": "2026-06-19",
+    "fim": "2026-12-01"
+  },
+  "registros": {
+    "total": 272,
+    "entradas": 27,
+    "saidas": 245,
+    "saidas_pendentes": 1,
+    "vindos_so_do_html": 0
+  },
+  "totais": {
+    "faturamento_sem_nao_faturamento": 256778.58,
+    "resultado_sem_entrada_XP": -58572.15,
+    "margem_sem_XP_pct": -22.81,
+    "entradas": 274110.64,
+    "saidas_pagas": 315350.73,
+    "resultado_caixa": -41240.09,
+    "margem_pct": -15.05,
+    "a_pagar": 1029.6
+  },
+  "por_mes": {
+    "2026-06": {
+      "entradas": 17593.35,
+      "saidas_pagas": 10108.86,
+      "resultado": 7484.49,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 7594.9,
+        "Marketing": 1150,
+        "Equipamentos": 423,
+        "Custos de Envio": 395,
+        "Custo Variável": 280,
+        "Custo Fixo": 149.9,
+        "Impostos": 86.06,
+        "Gasolina": 30
+      }
+    },
+    "2026-07": {
+      "entradas": 77103.39,
+      "saidas_pagas": 65114.2,
+      "resultado": 11989.19,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 61981.6,
+        "Marketing": 1830,
+        "Custos de Envio": 430,
+        "Custo Variável": 383.6,
+        "Gasolina": 340,
+        "Custo Fixo": 149
+      }
+    },
+    "2026-08": {
+      "entradas": 25097.47,
+      "saidas_pagas": 31427.77,
+      "resultado": -6330.3,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 27284.1,
+        "Custo Variável": 1100.36,
+        "Custo Fixo": 1027.14,
+        "Pró-labore": 1000,
+        "Marketing": 732,
+        "Impostos": 176.93,
+        "Gasolina": 80,
+        "Outros": 27.24
+      }
+    },
+    "2026-09": {
+      "entradas": 39933.4,
+      "saidas_pagas": 66387.57,
+      "resultado": -26454.17,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 63074.74,
+        "Gastos Pessoais (Utilizar com ultra exceção)": 869.3,
+        "Impostos": 828.66,
+        "Custo Variável": 746.19,
+        "Gasolina": 347.78,
+        "Custo Fixo": 255.9,
+        "Custos de Envio": 225,
+        "Marketing": 40
+      }
+    },
+    "2026-10": {
+      "entradas": 55111.9,
+      "saidas_pagas": 50539.6,
+      "resultado": 4572.3,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 35997.38,
+        "Marketing": 7966.59,
+        "Impostos": 3217.71,
+        "Custo Fixo": 1077.13,
+        "Custo Variável": 774.52,
+        "Pró-labore": 606.33,
+        "Gasolina": 550,
+        "Custos de Envio": 349.94
+      }
+    },
+    "2026-11": {
+      "entradas": 59271.13,
+      "saidas_pagas": 58745.33,
+      "resultado": 525.8,
+      "a_pagar": 1029.6,
+      "saidas_por_categoria": {
+        "Fornecedor": 52031.17,
+        "Pró-labore": 2410.1,
+        "Marketing": 1250,
+        "Custos de Envio": 983.85,
+        "Impostos": 634.29,
+        "Custo Variável": 437.32,
+        "Custo Fixo": 381.79,
+        "Gastos Pessoais (Utilizar com ultra exceção)": 342.19,
+        "Gasolina": 230,
+        "Equipamentos": 44.62
+      }
+    },
+    "2026-12": {
+      "entradas": 0,
+      "saidas_pagas": 33027.4,
+      "resultado": -33027.4,
+      "a_pagar": 0,
+      "saidas_por_categoria": {
+        "Fornecedor": 23192.83,
+        "Marketing": 9766.05,
+        "Custos de Envio": 60,
+        "Pró-labore": 8.52
+      }
+    }
+  },
+  "saidas_por_categoria": {
+    "Fornecedor": {
+      "qtd": 31,
+      "total": 271156.72
+    },
+    "Marketing": {
+      "qtd": 26,
+      "total": 22734.64
+    },
+    "Impostos": {
+      "qtd": 6,
+      "total": 4943.65
+    },
+    "Pró-labore": {
+      "qtd": 40,
+      "total": 4024.95
+    },
+    "Custo Variável": {
+      "qtd": 50,
+      "total": 3721.99
+    },
+    "Custo Fixo": {
+      "qtd": 18,
+      "total": 3040.86
+    },
+    "Custos de Envio": {
+      "qtd": 24,
+      "total": 2443.79
+    },
+    "Gasolina": {
+      "qtd": 33,
+      "total": 1577.78
+    },
+    "Gastos Pessoais (Utilizar com ultra exceção)": {
+      "qtd": 13,
+      "total": 1211.49
+    },
+    "Equipamentos": {
+      "qtd": 2,
+      "total": 467.62
+    },
+    "Outros": {
+      "qtd": 1,
+      "total": 27.24
+    }
+  },
+  "entradas_por_canal": {
+    "Mercado Livre": {
+      "qtd": 6,
+      "total": 160479.77
+    },
+    "TikTok": {
+      "qtd": 20,
+      "total": 113330.87
+    },
+    "Shopee": {
+      "qtd": 1,
+      "total": 300
+    }
+  },
+  "saidas_por_conta": {
+    "Mercado Pago": {
+      "qtd": 185,
+      "total": 220342.33
+    },
+    "Santander": {
+      "qtd": 49,
+      "total": 91962.41
+    },
+    "Nubank": {
+      "qtd": 5,
+      "total": 2032.85
+    },
+    "(vazio)": {
+      "qtd": 3,
+      "total": 957.14
+    },
+    "BTG": {
+      "qtd": 2,
+      "total": 56
+    }
+  },
+  "entradas_por_conta": {
+    "Mercado Pago": {
+      "qtd": 7,
+      "total": 161819.88
+    },
+    "Nubank": {
+      "qtd": 20,
+      "total": 112290.76
+    }
+  },
+  "fornecedores": {
+    "NORIVA": {
+      "qtd": 28,
+      "total": 255712.32
+    },
+    "Jean | Nova Serrana": {
+      "qtd": 4,
+      "total": 16474
+    }
+  },
+  "pendentes": [
+    {
+      "id": "tmw3zsnbm1u6u",
+      "data": "2026-11-06",
+      "valor": 1029.6,
+      "desc": "Reposição K100 - 24 Prs | 06/11",
+      "forn": "Jean | Nova Serrana"
+    }
+  ]
+}
