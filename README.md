@@ -36,16 +36,45 @@ drizzle/                  migrações SQL
 - Valores em `numeric(14,2)`. `legacy_id` guarda o id do painel antigo, então a importação pode
   rodar de novo sem duplicar.
 
-## Rodando localmente
+## Configurar o banco (passo a passo)
+
+Você precisa fazer isso uma vez só. Leva uns 5 minutos.
+
+1. **Crie o banco no Supabase.** Entre em [supabase.com](https://supabase.com), faça login e clique em
+   **New project**. Dê um nome (ex.: `hub-smg`), crie uma **senha do banco** (anote, vai precisar no
+   passo 2) e escolha a região **South America (São Paulo)**. Clique em **Create new project** e espere
+   uns 2 minutos até ele ficar pronto.
+2. **Copie o endereço do banco.** No projeto, clique no botão **Connect** (no topo da tela), procure
+   **Session pooler** e copie o endereço que começa com `postgresql://postgres.`.
+3. **Cole no `.env`.** Na pasta do HUB, rode `cp .env.example .env` e abra o arquivo `.env`. Na linha
+   `DATABASE_URL=`, cole o endereço logo depois do `=` e troque `[YOUR-PASSWORD]` pela senha do passo 1
+   (sem os colchetes). Salve. A linha `SESSION_SECRET` pode ficar vazia.
+4. **Rode a configuração:**
+   ```bash
+   npm install
+   npm run setup
+   ```
+   Ele cria as tabelas, importa os lançamentos da La Tua Boutique (conferindo os totais com o painel
+   antigo) e cria o usuário do Stevam Gonçalves. No fim aparece **`Senha gerada: ...`**: anote essa senha,
+   ela só aparece uma vez.
+5. **Abra o HUB:** `npm run dev` e acesse http://localhost:3000. Entre com o usuário `stevam` e a senha
+   do passo 4.
+
+Pode rodar `npm run setup` de novo quando quiser (por exemplo, depois de atualizar o código): nada é
+duplicado e a senha não muda. Para trocar a senha do Stevam:
 
 ```bash
-npm install
-cp .env.example .env          # ajuste DATABASE_URL
-npm run db:migrate            # cria as tabelas
-npm run db:seed               # importa a La Tua Boutique e confere os totais
 npm run usuario:criar -- --nome "Stevam Gonçalves" --usuario stevam --papel proprietario
-npm run dev
 ```
+
+Para ver as tabelas e os dados, use o **Table Editor** do Supabase.
+
+### Comandos avulsos
+
+- `npm run db:migrate`: cria/atualiza as tabelas.
+- `npm run db:seed`: importa a La Tua Boutique e confere os totais.
+- `npm run usuario:criar -- --nome "Nome" --usuario login [--papel admin] [--senha ...]`: cria ou atualiza um usuário.
+- Depois de mudar `src/db/schema.ts`: `npm run db:generate` e `npm run db:migrate`.
 
 A importação termina conferindo com o painel antigo: 276 lançamentos, entradas R$ 274.110,64,
 saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP) R$ 256.778,58.
@@ -57,4 +86,3 @@ a sessão é um cookie assinado com `SESSION_SECRET`, válido por 7 dias. Papéi
 (Stevam Gonçalves), `admin` e `operador`. `npm run usuario:criar` cria ou troca a senha de um usuário;
 sem `--senha`, gera uma aleatória e mostra uma única vez.
 
-Depois de mudar `src/db/schema.ts`: `npm run db:generate` e `npm run db:migrate`.
