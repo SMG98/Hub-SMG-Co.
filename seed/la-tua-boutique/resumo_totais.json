@@ -5,20 +5,20 @@
     "fim": "2026-12-01"
   },
   "registros": {
-    "total": 272,
+    "total": 276,
     "entradas": 27,
-    "saidas": 245,
+    "saidas": 249,
     "saidas_pendentes": 1,
     "vindos_so_do_html": 0
   },
   "totais": {
     "faturamento_sem_nao_faturamento": 256778.58,
-    "resultado_sem_entrada_XP": -58572.15,
-    "margem_sem_XP_pct": -22.81,
+    "resultado_sem_entrada_XP": -60186.63,
+    "margem_sem_XP_pct": -23.44,
     "entradas": 274110.64,
-    "saidas_pagas": 315350.73,
-    "resultado_caixa": -41240.09,
-    "margem_pct": -15.05,
+    "saidas_pagas": 316965.21,
+    "resultado_caixa": -42854.57,
+    "margem_pct": -15.63,
     "a_pagar": 1029.6
   },
   "por_mes": {
@@ -70,16 +70,16 @@
     },
     "2026-09": {
       "entradas": 39933.4,
-      "saidas_pagas": 66387.57,
-      "resultado": -26454.17,
+      "saidas_pagas": 67194.81,
+      "resultado": -27261.41,
       "a_pagar": 0,
       "saidas_por_categoria": {
         "Fornecedor": 63074.74,
+        "Custo Fixo": 1063.14,
         "Gastos Pessoais (Utilizar com ultra exceção)": 869.3,
         "Impostos": 828.66,
         "Custo Variável": 746.19,
         "Gasolina": 347.78,
-        "Custo Fixo": 255.9,
         "Custos de Envio": 225,
         "Marketing": 40
       }
@@ -102,17 +102,17 @@
     },
     "2026-11": {
       "entradas": 59271.13,
-      "saidas_pagas": 58745.33,
-      "resultado": 525.8,
+      "saidas_pagas": 59552.57,
+      "resultado": -281.44,
       "a_pagar": 1029.6,
       "saidas_por_categoria": {
         "Fornecedor": 52031.17,
         "Pró-labore": 2410.1,
         "Marketing": 1250,
+        "Custo Fixo": 1189.03,
         "Custos de Envio": 983.85,
         "Impostos": 634.29,
         "Custo Variável": 437.32,
-        "Custo Fixo": 381.79,
         "Gastos Pessoais (Utilizar com ultra exceção)": 342.19,
         "Gasolina": 230,
         "Equipamentos": 44.62
@@ -144,6 +144,10 @@
       "qtd": 6,
       "total": 4943.65
     },
+    "Custo Fixo": {
+      "qtd": 22,
+      "total": 4655.34
+    },
     "Pró-labore": {
       "qtd": 40,
       "total": 4024.95
@@ -151,10 +155,6 @@
     "Custo Variável": {
       "qtd": 50,
       "total": 3721.99
-    },
-    "Custo Fixo": {
-      "qtd": 18,
-      "total": 3040.86
     },
     "Custos de Envio": {
       "qtd": 24,
@@ -193,8 +193,8 @@
   },
   "saidas_por_conta": {
     "Mercado Pago": {
-      "qtd": 185,
-      "total": 220342.33
+      "qtd": 192,
+      "total": 222913.95
     },
     "Santander": {
       "qtd": 49,
@@ -203,10 +203,6 @@
     "Nubank": {
       "qtd": 5,
       "total": 2032.85
-    },
-    "(vazio)": {
-      "qtd": 3,
-      "total": 957.14
     },
     "BTG": {
       "qtd": 2,
