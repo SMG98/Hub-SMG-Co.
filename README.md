@@ -26,6 +26,7 @@ drizzle/                  migrações SQL
 
 ## Modelo de dados
 
+- `usuarios` — login, senha (hash) e papel.
 - `lojas` — cada registro operacional pertence a uma loja.
 - Cadastros: `categorias` (saídas), `canais` (origem das entradas), `meios_pagamento`, `contas`,
   `fornecedores`, `produtos` (REF). Categorias, canais e contas com `loja_id` nulo valem para todas as lojas.
@@ -42,10 +43,18 @@ npm install
 cp .env.example .env          # ajuste DATABASE_URL
 npm run db:migrate            # cria as tabelas
 npm run db:seed               # importa a La Tua Boutique e confere os totais
+npm run usuario:criar -- --nome "Stevam Gonçalves" --usuario stevam --papel proprietario
 npm run dev
 ```
 
-A importação termina conferindo com o painel antigo: 272 lançamentos, entradas R$ 274.110,64,
-saídas pagas R$ 315.350,73, a pagar R$ 1.029,60, faturamento (sem a entrada XP) R$ 256.778,58.
+A importação termina conferindo com o painel antigo: 276 lançamentos, entradas R$ 274.110,64,
+saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP) R$ 256.778,58.
+
+## Login
+
+Todo o HUB exige login (usuário e senha). As senhas ficam só como hash (scrypt) na tabela `usuarios`;
+a sessão é um cookie assinado com `SESSION_SECRET`, válido por 7 dias. Papéis: `proprietario`
+(Stevam Gonçalves), `admin` e `operador`. `npm run usuario:criar` cria ou troca a senha de um usuário;
+sem `--senha`, gera uma aleatória e mostra uma única vez.
 
 Depois de mudar `src/db/schema.ts`: `npm run db:generate` e `npm run db:migrate`.

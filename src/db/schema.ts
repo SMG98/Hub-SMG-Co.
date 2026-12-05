@@ -211,3 +211,21 @@ export const mesesFechados = pgTable(
   },
   (t) => [primaryKey({ columns: [t.lojaId, t.mes] })],
 );
+
+// --------------------------------------------------------------- Usuários ---
+
+/** proprietario: dono da empresa, acesso total. admin: gerencia tudo. operador: lança no dia a dia. */
+export const papelUsuario = pgEnum("papel_usuario", ["proprietario", "admin", "operador"]);
+
+export const usuarios = pgTable("usuarios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  /** Login (minúsculo, sem espaços). */
+  usuario: text("usuario").notNull().unique(),
+  /** scrypt: "salt:hash" em hex. Nunca a senha em texto. */
+  senhaHash: text("senha_hash").notNull(),
+  papel: papelUsuario("papel").default("operador").notNull(),
+  ativo: boolean("ativo").default(true).notNull(),
+  ultimoAcesso: timestamp("ultimo_acesso", { withTimezone: true }),
+  ...timestamps,
+});
