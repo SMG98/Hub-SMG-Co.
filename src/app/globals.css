@@ -7,6 +7,9 @@
   --color-marinho-borda: #243442;
   --color-nevoa: #c4cbd0;
   --color-creme: #f1efea;
+  /* Séries dos gráficos (validadas contra o fundo marinho). */
+  --color-entrada: #338ced;
+  --color-saida: #e76624;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

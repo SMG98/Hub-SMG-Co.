@@ -74,10 +74,24 @@ Para ver as tabelas e os dados, use o **Table Editor** do Supabase.
 - `npm run db:migrate`: cria/atualiza as tabelas.
 - `npm run db:seed`: importa a La Tua Boutique e confere os totais.
 - `npm run usuario:criar -- --nome "Nome" --usuario login [--papel admin] [--senha ...]`: cria ou atualiza um usuário.
+- `npm run usuario:papel -- --usuario login --papel proprietario`: troca só o papel, sem mexer na senha.
 - Depois de mudar `src/db/schema.ts`: `npm run db:generate` e `npm run db:migrate`.
 
 A importação termina conferindo com o painel antigo: 276 lançamentos, entradas R$ 274.110,64,
 saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP) R$ 256.778,58.
+
+## Telas
+
+- **Início** (`/`): resultado do mês (faturamento, saídas pagas, resultado, a pagar), gráfico faturamento × saídas,
+  saídas por categoria, entradas por canal, contas a pagar e últimos lançamentos. Troque o mês no seletor do topo.
+- **Lançamentos** (`/lancamentos`): lista completa com filtros (mês, tipo, situação, categoria, canal, conta,
+  fornecedor, busca por texto ou REF). Os filtros ficam no endereço, dá para salvar nos favoritos.
+- **Mês a mês** (`/meses`): tabela de resultado por mês, saídas por categoria × mês e totais do período.
+- **Cadastros** (`/cadastros`): categorias, canais, contas, meios, fornecedores, despesas recorrentes e REFs,
+  com quanto cada um foi usado. Só consulta por enquanto.
+
+Faturamento não inclui entradas marcadas como "não é venda" (o resgate XP de 16/10); elas aparecem como
+"outras entradas" e contam só no resultado de caixa.
 
 ## Login
 
