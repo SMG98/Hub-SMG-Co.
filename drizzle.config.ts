@@ -2,7 +2,13 @@ import { existsSync } from "node:fs";
 import { defineConfig } from "drizzle-kit";
 
 // drizzle-kit não lê o .env sozinho.
-if (existsSync(".env")) process.loadEnvFile(".env");
+if (existsSync(".env")) {
+  try {
+    process.loadEnvFile(".env");
+  } catch {
+    /* .env ilegível: o npm run setup recria */
+  }
+}
 
 let url = process.env.DATABASE_URL ?? "";
 // Fora do computador local (ex.: Supabase), conexão sempre com SSL.

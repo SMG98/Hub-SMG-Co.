@@ -46,17 +46,17 @@ Você precisa fazer isso uma vez só. Leva uns 5 minutos.
    uns 2 minutos até ele ficar pronto.
 2. **Copie o endereço do banco.** No projeto, clique no botão **Connect** (no topo da tela), procure
    **Session pooler** e copie o endereço que começa com `postgresql://postgres.`.
-3. **Cole no `.env`.** Na pasta do HUB, rode `cp .env.example .env` e abra o arquivo `.env`. Na linha
-   `DATABASE_URL=`, cole o endereço logo depois do `=` e troque `[YOUR-PASSWORD]` pela senha do passo 1
-   (sem os colchetes). Salve. A linha `SESSION_SECRET` pode ficar vazia.
-4. **Rode a configuração:**
+3. **Rode a configuração:**
    ```bash
    npm install
    npm run setup
    ```
-   Ele cria as tabelas, importa os lançamentos da La Tua Boutique (conferindo os totais com o painel
-   antigo) e cria o usuário do Stevam Gonçalves. No fim aparece **`Senha gerada: ...`**: anote essa senha,
-   ela só aparece uma vez.
+   Ele pede o endereço: cole o do passo 2 e aperte Enter. Se o endereço tiver `[YOUR-PASSWORD]`, ele
+   pede a senha do banco em seguida. Não precisa editar o `.env` à mão (evite o TextEdit, que pode
+   estragar o arquivo). Se não conectar, ele mostra o motivo e pergunta de novo.
+4. **Pronto:** ele cria as tabelas, importa os lançamentos da La Tua Boutique (conferindo os totais com
+   o painel antigo) e cria o usuário do Stevam Gonçalves. No fim aparece **`Senha gerada: ...`**: anote
+   essa senha, ela só aparece uma vez.
 5. **Abra o HUB:** `npm run dev` e acesse http://localhost:3000. Entre com o usuário `stevam` e a senha
    do passo 4.
 
