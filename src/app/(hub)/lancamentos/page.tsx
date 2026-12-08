@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { brl, mesValido, nomeMesTitulo } from "@/lib/formato";
+import { mesValido, nomeMesTitulo } from "@/lib/formato";
 import {
   listarLancamentos, mesesComDados, opcoesDeFiltro, type FiltrosLancamentos,
 } from "@/modules/financeiro/consultas";
-import { Cartao, Carregando, SemLoja, Titulo } from "../_ui/basicos";
+import { IconeBusca, IconeFiltro, IconeLista, IconeX } from "../../_ui/icones";
+import { Cartao, Carregando, Indicador, SemLoja, Titulo } from "../_ui/basicos";
 import { contexto } from "../_ui/contexto";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
 
@@ -12,9 +13,10 @@ export const metadata = { title: "Lançamentos · HUB SMG & Co." };
 
 export default function Lancamentos(props: PageProps<"/lancamentos">) {
   return (
-    <div className="mx-auto max-w-6xl">
-      <Titulo titulo="Lançamentos" sub="Tudo o que entrou e saiu, com filtros." />
-      <Suspense fallback={<div className="space-y-6"><Carregando altura="h-32" /><Carregando altura="h-96" /></div>}>
+    <div className="mx-auto max-w-[1280px]">
+      <Titulo sobretitulo="Financeiro · Lançamentos" titulo="Cada" destaque="movimento."
+        sub="Tudo o que entrou e saiu da loja, com filtros por mês, tipo, categoria, canal, conta e fornecedor." />
+      <Suspense fallback={<div className="space-y-6"><Carregando altura="h-48" /><Carregando altura="h-28" /><Carregando altura="h-96" /></div>}>
         <Lista searchParams={props.searchParams} />
       </Suspense>
     </div>
@@ -50,12 +52,12 @@ async function Lista({ searchParams }: Pick<PageProps<"/lancamentos">, "searchPa
   const saidas = itens.filter((l) => l.tipo === "saida").reduce((s, l) => s + l.valor, 0);
   const filtrando = Object.values(filtros).some(Boolean);
 
-  const campo = "h-9 w-full rounded-lg border border-marinho-borda bg-marinho px-2.5 text-sm text-creme outline-none focus:border-nevoa";
-  const rotulo = "mb-1 block text-xs text-nevoa/80";
+  const campo = "campo h-11 px-3.5 text-sm";
+  const rotulo = "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/50";
 
   return (
-    <div className="space-y-6">
-      <Cartao>
+    <div key={JSON.stringify(filtros)} className="space-y-6">
+      <Cartao i={1} titulo="Filtros" sub={filtrando ? "Mostrando só o que bate com os filtros abaixo" : "Mostrando todos os lançamentos"} icone={<IconeFiltro tamanho={16} />}>
         {/* Formulário simples (GET): os filtros ficam no endereço da página, dá para salvar nos favoritos. */}
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label><span className={rotulo}>Mês</span>
@@ -79,7 +81,10 @@ async function Lista({ searchParams }: Pick<PageProps<"/lancamentos">, "searchPa
             </select>
           </label>
           <label><span className={rotulo}>Buscar na descrição</span>
-            <input name="q" defaultValue={filtros.busca ?? ""} placeholder="ex.: NORIVA, DAS, frete…" className={campo} />
+            <span className="relative block">
+              <IconeBusca tamanho={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-nevoa/40" />
+              <input name="q" defaultValue={filtros.busca ?? ""} placeholder="ex.: NORIVA, DAS, frete…" className={`${campo} pl-10!`} />
+            </span>
           </label>
           <label><span className={rotulo}>Categoria (saídas)</span>
             <select name="categoria" defaultValue={filtros.categoriaId ?? ""} className={campo}>
@@ -105,25 +110,25 @@ async function Lista({ searchParams }: Pick<PageProps<"/lancamentos">, "searchPa
               {op.fornecedores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </label>
-          <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
-            <button className="h-9 rounded-lg bg-creme px-4 text-sm font-medium text-marinho transition hover:bg-white">Filtrar</button>
+          <div className="mt-2 flex gap-3 sm:col-span-2 lg:col-span-4">
+            <button className="btn-primario h-11 px-6 text-sm"><IconeFiltro tamanho={16} />Aplicar filtros</button>
             {filtrando && (
-              <Link href="/lancamentos" className="flex h-9 items-center rounded-lg border border-marinho-borda px-4 text-sm text-nevoa hover:border-nevoa hover:text-creme">
-                Limpar filtros
+              <Link href="/lancamentos" className="btn-contorno group/limpar h-11 px-5 text-sm">
+                <IconeX tamanho={15} className="transition-transform duration-500 group-hover/limpar:rotate-90" />Limpar filtros
               </Link>
             )}
           </div>
         </form>
       </Cartao>
 
-      <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-        <span><span className="text-nevoa/80">Lançamentos:</span> <b className="tabular-nums">{itens.length}</b></span>
-        <span><span className="text-nevoa/80">Entradas:</span> <b className="tabular-nums">{brl(entradas)}</b></span>
-        <span><span className="text-nevoa/80">Saídas:</span> <b className="tabular-nums">{brl(saidas)}</b></span>
-        <span><span className="text-nevoa/80">Saldo:</span> <b className={`tabular-nums ${entradas - saidas < 0 ? "text-[#f18a59]" : ""}`}>{brl(entradas - saidas)}</b></span>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Indicador i={2} rotulo="Lançamentos" valor={itens.length} formato="inteiro" detalhe={filtrando ? "com os filtros aplicados" : "no histórico todo"} />
+        <Indicador i={3} rotulo="Entradas" valor={entradas} detalhe={<span className="inline-flex items-center gap-1.5"><i className="size-1.5 rounded-full bg-entrada" />tudo o que entrou</span>} />
+        <Indicador i={4} rotulo="Saídas" valor={saidas} detalhe={<span className="inline-flex items-center gap-1.5"><i className="size-1.5 rounded-full bg-saida" />pagas e a pagar</span>} />
+        <Indicador i={5} rotulo="Saldo" valor={entradas - saidas} negativo={entradas - saidas < 0} detalhe="entradas − saídas" />
       </div>
 
-      <Cartao>
+      <Cartao i={6} titulo="Lançamentos" sub={`${itens.length} encontrado${itens.length === 1 ? "" : "s"}`} icone={<IconeLista tamanho={16} />}>
         <TabelaLancamentos itens={itens} />
       </Cartao>
     </div>
