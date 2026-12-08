@@ -38,3 +38,8 @@ export const IconeEtiqueta = (p: P) => <Base {...p}><path d="M12.6 2.6A2 2 0 0 0
 export const IconeCanal = (p: P) => <Base {...p}><circle cx="12" cy="12" r="2" /><path d="M16.2 7.8a6 6 0 0 1 0 8.4" /><path d="M7.8 16.2a6 6 0 0 1 0-8.4" /><path d="M19.1 4.9a10 10 0 0 1 0 14.2" /><path d="M4.9 19.1a10 10 0 0 1 0-14.2" /></Base>;
 export const IconeRepetir = (p: P) => <Base {...p}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></Base>;
 export const IconeCaixa = (p: P) => <Base {...p}><path d="M20.5 7.3 12 3 3.5 7.3v9.4L12 21l8.5-4.3Z" /><path d="m3.5 7.3 8.5 4.4 8.5-4.4" /><path d="M12 21v-9.3" /></Base>;
+export const IconeAperto = (p: P) => <Base {...p}><path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" /></Base>;
+export const IconeRaio = (p: P) => <Base {...p}><path d="M13 2 3 14h9l-1 8 10-12h-9Z" /></Base>;
+export const IconeAtualizar = (p: P) => <Base {...p}><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /><path d="M3 21v-5h5" /></Base>;
+export const IconeCopiar = (p: P) => <Base {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></Base>;
+export const IconeCheck = (p: P) => <Base {...p}><path d="m5 12 5 5 9-10" /></Base>;

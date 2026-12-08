@@ -23,6 +23,7 @@ import {
   uniqueIndex,
   unique,
   index,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 const timestamps = {
@@ -229,3 +230,72 @@ export const usuarios = pgTable("usuarios", {
   ultimoAcesso: timestamp("ultimo_acesso", { withTimezone: true }),
   ...timestamps,
 });
+
+// ---------------------------------------------------------- Mercado Livre ---
+
+/**
+ * Aplicativo criado pelo dono no DevCenter do Mercado Livre (um só para a empresa).
+ * A chave secreta fica cifrada com a SESSION_SECRET (src/lib/cifra.ts).
+ */
+export const mlAplicativo = pgTable("ml_aplicativo", {
+  id: integer("id").primaryKey().default(1),
+  clientId: text("client_id").notNull(),
+  clientSecret: text("client_secret_cifrado").notNull(),
+  ...timestamps,
+});
+
+/** Conta do Mercado Livre ligada a uma loja, com os tokens (cifrados) e o estado da sincronização. */
+export const mlContas = pgTable("ml_contas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  lojaId: uuid("loja_id").references(() => lojas.id).notNull().unique(),
+  mlUserId: text("ml_user_id").notNull(),
+  apelido: text("apelido"),
+  accessToken: text("access_token_cifrado").notNull(),
+  refreshToken: text("refresh_token_cifrado").notNull(),
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+  /** Primeira venda que o HUB busca (data de criação do pedido). */
+  buscarDesde: timestamp("buscar_desde", { withTimezone: true }).notNull(),
+  /** Carga inicial: até onde já foi (data de criação do último pedido lido). */
+  cargaCursor: timestamp("carga_cursor", { withTimezone: true }),
+  cargaConcluida: boolean("carga_concluida").default(false).notNull(),
+  /** Início da última sincronização que terminou bem. */
+  ultimaSync: timestamp("ultima_sync", { withTimezone: true }),
+  ultimoErro: text("ultimo_erro"),
+  ...timestamps,
+});
+
+/** Pedidos (vendas) do Mercado Livre, copiados da API e atualizados a cada sincronização. */
+export const pedidosMl = pgTable(
+  "pedidos_ml",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    mlOrderId: text("ml_order_id").notNull(),
+    packId: text("pack_id"),
+    criadoMl: timestamp("criado_ml", { withTimezone: true }).notNull(),
+    atualizadoMl: timestamp("atualizado_ml", { withTimezone: true }),
+    /** paid, cancelled, partially_refunded... (status do Mercado Livre). */
+    status: text("status").notNull(),
+    /** Valor dos produtos (total_amount). */
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    /** Tarifa de venda do Mercado Livre (soma dos itens). */
+    tarifa: numeric("tarifa", { precision: 14, scale: 2 }).default("0").notNull(),
+    /** Quanto o vendedor pagou de frete; nulo = ainda não consultado. */
+    frete: numeric("frete", { precision: 14, scale: 2 }),
+    unidades: integer("unidades").default(0).notNull(),
+    /** [{ id, titulo, sku, variacao, qtd, preco, tarifa }] */
+    itens: jsonb("itens").$type<ItemPedidoMl[]>().notNull(),
+    comprador: text("comprador"),
+    envioId: text("envio_id"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("pedidos_ml_loja_pedido").on(t.lojaId, t.mlOrderId),
+    index("pedidos_ml_loja_criado").on(t.lojaId, t.criadoMl),
+  ],
+);
+
+export type ItemPedidoMl = {
+  id: string; titulo: string; sku: string | null; variacao: string | null;
+  qtd: number; preco: number; tarifa: number;
+};
