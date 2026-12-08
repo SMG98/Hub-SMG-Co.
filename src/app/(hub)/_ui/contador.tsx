@@ -18,15 +18,22 @@ export function Contador({ valor, duracao = 1400, atraso = 150, formato = "brl" 
     const el = ref.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let quadro = 0;
-    const inicio = performance.now() + atraso;
+    let inicio = performance.now() + atraso;
     const passo = (agora: number) => {
       const t = Math.min(1, Math.max(0, (agora - inicio) / duracao));
       const e = 1 - Math.pow(1 - t, 4); // desacelera no fim
       el.textContent = fmt(valor * e);
       if (t < 1) quadro = requestAnimationFrame(passo);
     };
-    quadro = requestAnimationFrame(passo);
+    // Logo depois do login, espera a cortina da abertura subir para começar a contar.
+    const comecar = () => { inicio = performance.now() + atraso; quadro = requestAnimationFrame(passo); };
+    const segurando = document.documentElement.classList.contains("abrindo");
+    if (segurando) {
+      el.textContent = fmt(0);
+      window.addEventListener("hub:revelado", comecar, { once: true });
+    } else comecar();
     return () => {
+      window.removeEventListener("hub:revelado", comecar);
       cancelAnimationFrame(quadro);
       el.textContent = fmt(valor);
     };

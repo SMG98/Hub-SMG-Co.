@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { AberturaProvider } from "./_ui/abertura";
 import { Fundo } from "./_ui/fundo";
 import { Holofote } from "./_ui/holofote";
 import "./globals.css";
@@ -36,7 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <Fundo />
         <Holofote />
-        <div className="relative z-10 min-h-screen">{children}</div>
+        <AberturaProvider>
+          <div className="relative z-10 min-h-screen">{children}</div>
+        </AberturaProvider>
       </body>
     </html>
   );

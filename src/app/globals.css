@@ -567,3 +567,157 @@ select.campo option { background: #0c1a27; }
 @keyframes traco-desenha { to { stroke-dashoffset: 0; } }
 .area-aparece { animation: area-aparece 1.6s ease-out 0.9s both; }
 @keyframes area-aparece { from { opacity: 0; } }
+
+/* ───────────────────────── Abertura (login → Início) ───────────────────────── */
+
+/* Enquanto a cortina cobre a tela, as entradas do Início esperam. */
+.abrindo :is(.entra, .entra-suave, .titulo-revela, .fio-cresce, .barra-sobe, .barra-estica, .traco-desenha, .area-aparece) {
+  animation-play-state: paused !important;
+}
+
+.abertura {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 50% 45%, #12304d 0%, transparent 70%),
+    linear-gradient(180deg, #08111b, #04080d);
+}
+.abertura-entrando {
+  animation: abertura-iris 1s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.abertura-revelando {
+  animation: abertura-sobe 1.15s cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+@keyframes abertura-iris {
+  from { clip-path: circle(0% at var(--ox) var(--oy)); }
+  to { clip-path: circle(150% at var(--ox) var(--oy)); }
+}
+@keyframes abertura-sobe {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 0 100% 0); }
+}
+
+/* faixa de luz dourada na borda da cortina quando ela sobe */
+.abertura-revelando::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f0dfbd 30%, #d8bd8a 70%, transparent);
+  box-shadow: 0 0 30px 6px rgba(216, 189, 138, 0.45);
+  animation: abertura-borda 1.15s cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+@keyframes abertura-borda { from { transform: translateY(0); } to { transform: translateY(-100vh); } }
+
+.abertura-luz {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(216, 189, 138, 0.16), transparent);
+  filter: blur(40px);
+  animation: abertura-pulsa 2.6s ease-in-out both;
+}
+@keyframes abertura-pulsa {
+  from { transform: scale(0.4); opacity: 0; }
+  50% { opacity: 1; }
+  to { transform: scale(1); opacity: 0.8; }
+}
+
+.abertura-aneis {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.abertura-aneis span {
+  position: absolute;
+  width: 34vmin;
+  height: 34vmin;
+  border-radius: 9999px;
+  border: 1px solid rgba(216, 189, 138, 0.35);
+  animation: abertura-onda 2.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.abertura-aneis span:nth-child(2) { animation-delay: 0.35s; border-color: rgba(196, 203, 208, 0.2); }
+.abertura-aneis span:nth-child(3) { animation-delay: 0.7s; border-color: rgba(216, 189, 138, 0.18); }
+@keyframes abertura-onda {
+  from { transform: scale(0.3); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+
+.abertura-conteudo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.abertura-revelando .abertura-conteudo {
+  animation: abertura-conteudo-sai 0.7s cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes abertura-conteudo-sai { to { opacity: 0; transform: translateY(-30px) scale(1.06); filter: blur(8px); } }
+
+.abertura-logo {
+  width: clamp(150px, 22vmin, 220px);
+  height: auto;
+  animation: abertura-logo 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+@keyframes abertura-logo {
+  from { opacity: 0; transform: scale(0.82); filter: blur(14px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.abertura-fio {
+  margin-top: 1.6rem;
+  width: 180px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d8bd8a, transparent);
+  animation: abertura-fio 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both;
+}
+@keyframes abertura-fio { from { transform: scaleX(0); opacity: 0; } }
+.abertura-sobre {
+  margin-top: 1.4rem;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.45em;
+  text-transform: uppercase;
+  color: #d8bd8a;
+  animation: abertura-texto 1s cubic-bezier(0.16, 1, 0.3, 1) 0.95s both;
+}
+.abertura-nome {
+  margin-top: 0.4rem;
+  font-size: clamp(3rem, 8vmin, 5rem);
+  line-height: 1.1;
+  animation: abertura-texto 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1.1s both;
+}
+@keyframes abertura-texto {
+  from { opacity: 0; transform: translateY(16px); filter: blur(6px); letter-spacing: 0.6em; }
+}
+.abertura-nome { letter-spacing: -0.01em; }
+.abertura-progresso {
+  margin-top: 2rem;
+  width: 140px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(196, 203, 208, 0.1);
+  overflow: hidden;
+  animation: abertura-texto 0.8s ease-out 1.2s both;
+}
+.abertura-progresso span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #a88a55, #f0dfbd);
+  transform-origin: left;
+  animation: abertura-carrega 1.6s cubic-bezier(0.65, 0, 0.35, 1) 1.2s both;
+}
+@keyframes abertura-carrega { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .abertura, .abertura * { animation-duration: 0.01ms !important; }
+}
