@@ -2,25 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ViewTransition, type CSSProperties } from "react";
+import { IconeCadastros, IconeInicio, IconeLancamentos, IconeMeses } from "../../_ui/icones";
 
-const ITENS = [
-  { href: "/", rotulo: "Início" },
-  { href: "/lancamentos", rotulo: "Lançamentos" },
-  { href: "/meses", rotulo: "Mês a mês" },
-  { href: "/cadastros", rotulo: "Cadastros" },
+export const ITENS = [
+  { href: "/", rotulo: "Início", Icone: IconeInicio },
+  { href: "/lancamentos", rotulo: "Lançamentos", Icone: IconeLancamentos },
+  { href: "/meses", rotulo: "Mês a mês", Icone: IconeMeses },
+  { href: "/cadastros", rotulo: "Cadastros", Icone: IconeCadastros },
 ];
 
-export function Navegacao() {
+const ativoEm = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+/**
+ * Menu principal. A pílula do item ativo desliza até o novo item, e a página
+ * entra pela direita ou pela esquerda conforme o item fica abaixo ou acima do atual.
+ */
+export function Navegacao({ horizontal = false }: { horizontal?: boolean }) {
   const path = usePathname();
+  const atual = ITENS.findIndex((i) => ativoEm(path, i.href));
   return (
-    <nav className="flex gap-1 overflow-x-auto">
-      {ITENS.map((i) => {
-        const ativo = i.href === "/" ? path === "/" : path.startsWith(i.href);
+    <nav className={horizontal ? "flex gap-1 overflow-x-auto" : "space-y-0.5"}>
+      {ITENS.map(({ href, rotulo, Icone }, idx) => {
+        const ativo = idx === atual;
+        const direcao = idx > atual ? "nav-frente" : "nav-volta";
         return (
-          <Link key={i.href} href={i.href} aria-current={ativo ? "page" : undefined}
-            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition ${
-              ativo ? "bg-creme text-marinho font-medium" : "text-nevoa hover:bg-marinho-claro hover:text-creme"}`}>
-            {i.rotulo}
+          <Link key={href} href={href} aria-current={ativo ? "page" : undefined}
+            transitionTypes={ativo ? undefined : [direcao]}
+            className={`nav-item isolate ${horizontal ? "py-2!" : "entra"}`}
+            style={{ "--i": 3 + idx } as CSSProperties}>
+            <span className="fundo-hover" />
+            {ativo && (
+              <ViewTransition name={horizontal ? "nav-pilula-h" : "nav-pilula"} share="nav-pilula">
+                <span className="nav-pilula" />
+              </ViewTransition>
+            )}
+            <Icone className="icone shrink-0" />
+            {rotulo}
           </Link>
         );
       })}

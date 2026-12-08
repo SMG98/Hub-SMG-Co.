@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { brl, brlCompacto } from "@/lib/formato";
 
 export type PontoMensal = {
@@ -35,6 +35,7 @@ export function GraficoMensal({ dados, mesDestaque, largura = 640, altura = 240 
   const W = largura;
   const H = altura;
   const [ativo, setAtivo] = useState<number | null>(null);
+  const id = useId().replace(/:/g, "");
   const max = Math.max(1, ...dados.flatMap((d) => [d.faturamento, d.saidas]));
   const step = passo(max);
   const topo = Math.ceil(max / step) * step;
@@ -48,17 +49,29 @@ export function GraficoMensal({ dados, mesDestaque, largura = 640, altura = 240 
 
   return (
     <div className="relative">
-      <div className="mb-3 flex gap-5 text-xs text-nevoa">
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-entrada" />Faturamento</span>
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-saida" />Saídas pagas</span>
+      <div className="mb-4 flex gap-2 text-xs text-nevoa">
+        <span className="flex items-center gap-2 rounded-full bg-white/[0.03] px-3 py-1 ring-1 ring-white/[0.06]"><i className="size-2 rounded-full bg-entrada shadow-[0_0_8px_#338ced]" />Faturamento</span>
+        <span className="flex items-center gap-2 rounded-full bg-white/[0.03] px-3 py-1 ring-1 ring-white/[0.06]"><i className="size-2 rounded-full bg-saida shadow-[0_0_8px_#e76624]" />Saídas pagas</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img"
         aria-label="Faturamento e saídas pagas por mês" onMouseLeave={() => setAtivo(null)}>
+        <defs>
+          <linearGradient id={`fat-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#5aa6f5" /><stop offset="100%" stopColor="#338ced" stopOpacity="0.55" />
+          </linearGradient>
+          <linearGradient id={`sai-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f08a52" /><stop offset="100%" stopColor="#e76624" stopOpacity="0.55" />
+          </linearGradient>
+          <linearGradient id={`foco-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#d8bd8a" stopOpacity="0.12" /><stop offset="100%" stopColor="#d8bd8a" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)}
-              stroke="currentColor" className={t === 0 ? "text-nevoa/40" : "text-nevoa/10"} />
-            <text x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-nevoa/70 text-[11px] tabular-nums">
+              stroke="currentColor" strokeDasharray={t === 0 ? undefined : "2 6"}
+              className={t === 0 ? "text-nevoa/30" : "text-nevoa/15"} />
+            <text x={M.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-nevoa/50 text-[11px] tabular-nums">
               {brlCompacto(t)}
             </text>
           </g>
@@ -69,11 +82,14 @@ export function GraficoMensal({ dados, mesDestaque, largura = 640, altura = 240 
           const destaque = ativo === i || (ativo === null && p.mes === mesDestaque);
           return (
             <g key={p.mes} onMouseEnter={() => setAtivo(i)}>
-              {destaque && <rect x={M.left + col * i + 2} y={M.top} width={col - 4} height={ih} rx={6} className="fill-nevoa/[0.06]" />}
-              {p.faturamento > 0 && <path d={barra(xs[0], y(p.faturamento), bw, y(0) - y(p.faturamento))} className="fill-entrada" />}
-              {p.saidas > 0 && <path d={barra(xs[1], y(p.saidas), bw, y(0) - y(p.saidas))} className="fill-saida" />}
+              {destaque && <rect x={M.left + col * i + 2} y={M.top} width={col - 4} height={ih} rx={8} fill={`url(#foco-${id})`}
+                stroke="#d8bd8a" strokeOpacity={0.18} />}
+              {p.faturamento > 0 && <path d={barra(xs[0], y(p.faturamento), bw, y(0) - y(p.faturamento))} fill={`url(#fat-${id})`}
+                className="barra-sobe" style={{ animationDelay: `${200 + i * 80}ms` }} />}
+              {p.saidas > 0 && <path d={barra(xs[1], y(p.saidas), bw, y(0) - y(p.saidas))} fill={`url(#sai-${id})`}
+                className="barra-sobe" style={{ animationDelay: `${260 + i * 80}ms` }} />}
               <text x={cx} y={H - 8} textAnchor="middle"
-                className={`text-[11px] ${destaque ? "fill-creme font-medium" : "fill-nevoa/70"}`}>{p.rotulo}</text>
+                className={`text-[11px] transition-colors ${destaque ? "fill-champanhe-claro font-medium" : "fill-nevoa/50"}`}>{p.rotulo}</text>
               {/* Área de hover maior que as barras */}
               <rect x={M.left + col * i} y={M.top} width={col} height={ih + M.bottom} fill="transparent" />
             </g>
@@ -81,12 +97,12 @@ export function GraficoMensal({ dados, mesDestaque, largura = 640, altura = 240 
         })}
       </svg>
       {d && ativo !== null && (
-        <div className="pointer-events-none absolute top-8 z-10 w-52 -translate-x-1/2 rounded-lg border border-marinho-borda bg-marinho px-3 py-2 text-xs shadow-xl"
+        <div className="pointer-events-none absolute top-10 z-10 w-56 -translate-x-1/2 rounded-xl border border-champanhe/20 bg-abismo/90 px-4 py-3 text-xs shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-[left] duration-300 ease-out"
           style={{ left: `${((M.left + col * ativo + col / 2) / W) * 100}%` }}>
-          <p className="mb-1 font-medium text-creme">{d.rotulo}</p>
+          <p className="mb-2 font-display text-base text-champanhe-claro">{d.rotulo}</p>
           <p className="flex justify-between gap-3 text-nevoa"><span className="flex items-center gap-1.5"><i className="size-2 rounded-sm bg-entrada" />Faturamento</span><span className="tabular-nums text-creme">{brl(d.faturamento)}</span></p>
           <p className="flex justify-between gap-3 text-nevoa"><span className="flex items-center gap-1.5"><i className="size-2 rounded-sm bg-saida" />Saídas pagas</span><span className="tabular-nums text-creme">{brl(d.saidas)}</span></p>
-          <p className="mt-1 flex justify-between gap-3 border-t border-marinho-borda pt-1 text-nevoa"><span>Resultado</span><span className="tabular-nums text-creme">{brl(d.resultado)}</span></p>
+          <p className="mt-1 flex justify-between gap-3 border-t border-white/10 pt-1.5 text-nevoa"><span>Resultado</span><span className="tabular-nums text-creme">{brl(d.resultado)}</span></p>
         </div>
       )}
     </div>
