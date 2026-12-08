@@ -6,7 +6,8 @@ import { db, schema } from "@/db";
 import { conferirSenha } from "@/lib/auth/senha";
 import { criarSessao, encerrarSessao } from "@/lib/auth/sessao";
 
-export type EstadoLogin = { erro?: string; usuario?: string };
+/** `ok` com o nome: a tela de login toca a abertura e leva ao Início. */
+export type EstadoLogin = { erro?: string; usuario?: string; ok?: boolean; nome?: string };
 
 export async function entrar(_: EstadoLogin, form: FormData): Promise<EstadoLogin> {
   const usuario = String(form.get("usuario") ?? "").trim().toLowerCase();
@@ -23,7 +24,7 @@ export async function entrar(_: EstadoLogin, form: FormData): Promise<EstadoLogi
 
   await db.update(schema.usuarios).set({ ultimoAcesso: new Date() }).where(eq(schema.usuarios.id, u.id));
   await criarSessao({ usuarioId: u.id, nome: u.nome, papel: u.papel });
-  redirect("/");
+  return { ok: true, nome: u.nome, usuario };
 }
 
 export async function sair() {
