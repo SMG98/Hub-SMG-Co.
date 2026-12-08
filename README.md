@@ -69,6 +69,21 @@ npm run usuario:criar -- --nome "Stevam Gonçalves" --usuario stevam --papel pro
 
 Para ver as tabelas e os dados, use o **Table Editor** do Supabase.
 
+## Mercado Livre (vendas em tempo real)
+
+A tela **Mercado Livre** do HUB lê as vendas direto da API oficial do Mercado Livre (o Mercado Turbo
+não tem API aberta; ele lê da mesma fonte). Para ligar, depois de atualizar o código rode
+`npm run setup` uma vez (cria as tabelas novas), abra o HUB e siga os 3 passos da tela: criar o
+aplicativo no DevCenter do Mercado Livre, colar App ID e Chave secreta, autorizar.
+
+- A chave secreta e os tokens ficam cifrados no banco (com a `SESSION_SECRET`).
+- Na primeira vez o HUB traz o histórico desde o mês mais antigo do financeiro (até 12 meses).
+- Com a tela aberta, busca o que mudou a cada 30 segundos (vendas novas, cancelamentos).
+- Rodando no Mac, o retorno da autorização vai para `https://www.google.com.br/` e a pessoa cola o
+  endereço no HUB. Com o HUB num domínio https, use
+  `ML_REDIRECT_URI=https://<domínio>/mercado-livre/retorno` no `.env` e o retorno fica automático.
+- Os números do ML não entram nos lançamentos (os saques do Mercado Pago já estão lá).
+
 ### Comandos avulsos
 
 - `npm run db:migrate`: cria/atualiza as tabelas.

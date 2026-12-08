@@ -45,7 +45,10 @@ function salvarEnv(env: Record<string, string>) {
   writeFileSync(
     ".env",
     `# Gerado pelo npm run setup. Pode editar, mas prefira rodar o setup de novo.\n` +
-      `DATABASE_URL=${env.DATABASE_URL ?? ""}\nSESSION_SECRET=${env.SESSION_SECRET ?? ""}\n`,
+      `DATABASE_URL=${env.DATABASE_URL ?? ""}\nSESSION_SECRET=${env.SESSION_SECRET ?? ""}\n` +
+      // Mantém qualquer outra configuração que já estava no .env.
+      Object.entries(env).filter(([k]) => k !== "DATABASE_URL" && k !== "SESSION_SECRET")
+        .map(([k, v]) => `${k}=${v}\n`).join(""),
   );
 }
 
