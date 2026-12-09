@@ -8,6 +8,7 @@ import { IconeBusca, IconeFiltro, IconeLista, IconeX } from "../../_ui/icones";
 import { Cartao, Carregando, Indicador, SemLoja, Titulo } from "../_ui/basicos";
 import { contexto } from "../_ui/contexto";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
+import { NovoLancamento } from "./novo-lancamento";
 
 export const metadata = { title: "Lançamentos · HUB SMG & Co." };
 
@@ -15,12 +16,20 @@ export default function Lancamentos(props: PageProps<"/lancamentos">) {
   return (
     <div className="mx-auto max-w-[1280px]">
       <Titulo sobretitulo="Financeiro · Lançamentos" titulo="Cada" destaque="movimento."
-        sub="Tudo o que entrou e saiu da loja, com filtros por mês, tipo, categoria, canal, conta e fornecedor." />
+        sub="Tudo o que entrou e saiu da loja, com filtros por mês, tipo, categoria, canal, conta e fornecedor.">
+        <Suspense fallback={null}><BotaoNovo /></Suspense>
+      </Titulo>
       <Suspense fallback={<div className="space-y-6"><Carregando altura="h-48" /><Carregando altura="h-28" /><Carregando altura="h-96" /></div>}>
         <Lista searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
+}
+
+async function BotaoNovo() {
+  const { loja } = await contexto();
+  if (!loja) return null;
+  return <NovoLancamento opcoes={await opcoesDeFiltro(loja.id)} />;
 }
 
 const uuid = (v: unknown) =>

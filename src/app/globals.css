@@ -721,3 +721,81 @@ select.campo option { background: #0c1a27; }
 @media (prefers-reduced-motion: reduce) {
   .abertura, .abertura * { animation-duration: 0.01ms !important; }
 }
+
+/* ───────────────────────── Janela "Novo lançamento" ───────────────────────── */
+
+.janela {
+  margin: auto;
+  width: min(720px, calc(100vw - 2rem));
+  max-height: none;
+  padding: 0;
+  background: transparent;
+  color: var(--color-creme);
+  overflow: visible;
+}
+.janela[open] { animation: janela-entra 0.55s var(--ease-saida) both; }
+.janela::backdrop {
+  background: rgba(4, 8, 13, 0.6);
+  backdrop-filter: blur(10px) saturate(120%);
+  animation: fundo-entra 0.4s ease-out both;
+}
+.janela-fechando[open] { animation: janela-sai 0.26s ease-in both; }
+.janela-fechando::backdrop { animation: fundo-sai 0.26s ease-in both; }
+.janela > .cartao { background: linear-gradient(180deg, rgba(21, 39, 56, 0.96) 0%, rgba(10, 21, 32, 0.97) 100%); }
+@keyframes janela-entra { from { opacity: 0; transform: translateY(28px) scale(0.96); filter: blur(8px); } }
+@keyframes janela-sai { to { opacity: 0; transform: translateY(14px) scale(0.97); filter: blur(6px); } }
+@keyframes fundo-entra { from { opacity: 0; } }
+@keyframes fundo-sai { to { opacity: 0; } }
+
+/* Seletor Saída / Entrada com pílula que desliza e troca de cor. */
+.seletor-tipo {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 0.9rem;
+  background: rgba(4, 8, 13, 0.55);
+  box-shadow: 0 0 0 1px rgba(196, 203, 208, 0.1) inset;
+}
+.seletor-pilula {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 0.7rem;
+  background: linear-gradient(180deg, rgba(231, 102, 36, 0.32), rgba(231, 102, 36, 0.14));
+  box-shadow: 0 0 0 1px rgba(231, 102, 36, 0.45) inset, 0 10px 30px -10px rgba(231, 102, 36, 0.6);
+  transition: transform 0.55s var(--ease-mola), background 0.4s, box-shadow 0.4s;
+}
+.seletor-tipo[data-tipo="entrada"] .seletor-pilula {
+  transform: translateX(100%);
+  background: linear-gradient(180deg, rgba(51, 140, 237, 0.34), rgba(51, 140, 237, 0.14));
+  box-shadow: 0 0 0 1px rgba(51, 140, 237, 0.5) inset, 0 10px 30px -10px rgba(51, 140, 237, 0.6);
+}
+
+/* Campo do valor, grande, com brilho champanhe ao focar. */
+.valor-grande {
+  background: rgba(4, 8, 13, 0.55);
+  box-shadow: 0 0 0 1px rgba(196, 203, 208, 0.12) inset;
+  transition: box-shadow 0.35s, background 0.35s;
+}
+.valor-grande:hover { box-shadow: 0 0 0 1px rgba(196, 203, 208, 0.24) inset; }
+.valor-grande:focus-within {
+  background: rgba(4, 8, 13, 0.8);
+  box-shadow: 0 0 0 1px rgba(216, 189, 138, 0.7) inset, 0 0 0 4px rgba(216, 189, 138, 0.12), 0 20px 50px -25px rgba(216, 189, 138, 0.5);
+}
+.detalhes[open] > div { animation: entra-suave 0.5s var(--ease-saida) both; }
+
+/* Aviso "Lançamento salvo" no canto. */
+.aviso {
+  background: linear-gradient(180deg, rgba(21, 39, 56, 0.95), rgba(10, 21, 32, 0.95));
+  box-shadow: 0 0 0 1px rgba(216, 189, 138, 0.25), 0 30px 60px -20px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(18px);
+  animation: aviso-entra 0.6s var(--ease-mola) both, aviso-sai 0.4s ease-in 3.8s forwards;
+}
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(24px) scale(0.92); } }
+@keyframes aviso-sai { to { opacity: 0; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .janela[open], .janela::backdrop, .aviso, .seletor-pilula { animation: none; transition: none; }
+}
