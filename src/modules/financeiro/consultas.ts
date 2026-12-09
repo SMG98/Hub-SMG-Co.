@@ -207,7 +207,7 @@ const daLoja = (coluna: AnyPgColumn, lojaId: string) => or(isNull(coluna), eq(co
 
 /** Opções para os filtros da lista de lançamentos. */
 export async function opcoesDeFiltro(lojaId: string) {
-  const [cats, cans, cnts, forns] = await Promise.all([
+  const [cats, cans, cnts, forns, meios] = await Promise.all([
     db.select({ id: categorias.id, nome: categorias.nome }).from(categorias)
       .where(daLoja(categorias.lojaId, lojaId)).orderBy(categorias.nome),
     db.select({ id: canais.id, nome: canais.nome }).from(canais)
@@ -215,8 +215,9 @@ export async function opcoesDeFiltro(lojaId: string) {
     db.select({ id: contas.id, nome: contas.nome }).from(contas)
       .where(daLoja(contas.lojaId, lojaId)).orderBy(contas.nome),
     db.select({ id: fornecedores.id, nome: fornecedores.nome }).from(fornecedores).orderBy(fornecedores.nome),
+    db.select({ id: meiosPagamento.id, nome: meiosPagamento.nome }).from(meiosPagamento).orderBy(meiosPagamento.nome),
   ]);
-  return { categorias: cats, canais: cans, contas: cnts, fornecedores: forns };
+  return { categorias: cats, canais: cans, contas: cnts, fornecedores: forns, meios };
 }
 
 /**

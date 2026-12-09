@@ -27,6 +27,8 @@ export const IconeLoja = (p: P) => <Base {...p}><path d="M3 9 4.5 4h15L21 9" /><
 export const IconeFiltro = (p: P) => <Base {...p}><path d="M3 5h18" /><path d="M6 12h12" /><path d="M10 19h4" /></Base>;
 export const IconeBusca = (p: P) => <Base {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Base>;
 export const IconeX = (p: P) => <Base {...p}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></Base>;
+export const IconeMais = (p: P) => <Base {...p}><path d="M12 5v14" /><path d="M5 12h14" /></Base>;
+export const IconeChevronBaixo = (p: P) => <Base {...p}><path d="m6 9 6 6 6-6" /></Base>;
 export const IconeTendencia = (p: P) => <Base {...p}><path d="m22 7-8.5 8.5-5-5L2 17" /><path d="M16 7h6v6" /></Base>;
 export const IconeSaida = (p: P) => <Base {...p}><path d="M7 7h10v10" /><path d="M7 17 17 7" /></Base>;
 export const IconeBalanca = (p: P) => <Base {...p}><path d="M12 3v18" /><path d="M5 21h14" /><path d="M3 7h18" /><path d="m6 7-3 7a3 3 0 0 0 6 0Z" /><path d="m18 7-3 7a3 3 0 0 0 6 0Z" /></Base>;
