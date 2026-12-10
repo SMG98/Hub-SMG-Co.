@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual, opcoesDeFiltro } from "@/modules/financeiro/consultas";
 import { criarLancamento, MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
-import { dadosParaLancar, hojeBR } from "@/modules/financeiro/recorrencias";
+import { criarRecorrencia, dadosParaLancar, hojeBR, ultimoMesParcela } from "@/modules/financeiro/recorrencias";
 
 export type EstadoLancamento = {
   erro?: string;
@@ -130,4 +130,58 @@ export async function lancarRecorrente(_: EstadoRecorrente, form: FormData): Pro
   }
   refresh();
   return { ok: `${descricao} lançado.` };
+}
+
+export type EstadoNovaRecorrente = { erro?: string; salvos?: number; resumo?: string };
+
+/** Cadastra uma nova despesa recorrente (todo mês) ou parcelada. */
+export async function salvarRecorrente(anterior: EstadoNovaRecorrente, form: FormData): Promise<EstadoNovaRecorrente> {
+  await usuarioAtual();
+  const loja = await lojaAtual();
+  if (!loja) return { ...anterior, erro: "Nenhuma loja cadastrada." };
+  const txt = (k: string, max = 200) => String(form.get(k) ?? "").trim().slice(0, max);
+  const erro = (m: string) => ({ ...anterior, erro: m });
+
+  const descricao = txt("descricao", 120);
+  const valor = lerValor(txt("valor", 30));
+  const parcelado = txt("tipo") === "parcelamento";
+  const dia = Number(txt("dia", 2));
+  const inicio = txt("inicio", 7);
+  const parcelas = Number(txt("parcelas", 3));
+
+  if (!descricao) return erro("Dê um nome para a despesa, por exemplo Contabilidade.");
+  if (valor === null || valor <= 0) return erro(`Digite o valor ${parcelado ? "da parcela" : "por mês"}, por exemplo 149,90.`);
+  if (valor >= 1e12) return erro("Esse valor é grande demais. Confira os números.");
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) return erro("Escolha o dia do vencimento (1 a 31).");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(inicio)) return erro("Escolha o mês do primeiro pagamento.");
+  if (parcelado && (!Number.isInteger(parcelas) || parcelas < 2 || parcelas > 120)) return erro("Digite em quantas parcelas (2 a 120).");
+
+  const op = await opcoesDeFiltro(loja.id);
+  const escolha = (k: string, lista: { id: string }[]) => {
+    const v = txt(k, 40);
+    return lista.some((x) => x.id === v) ? v : null;
+  };
+  const categoriaId = escolha("categoria", op.categorias);
+  if (!categoriaId) return erro("Escolha a categoria.");
+
+  try {
+    await criarRecorrencia({
+      lojaId: loja.id,
+      tipo: parcelado ? "parcelamento" : "recorrente",
+      descricao,
+      valor: valor.toFixed(2),
+      categoriaId,
+      contaId: escolha("conta", op.contas),
+      meioId: escolha("meio", op.meios),
+      diaVencimento: dia,
+      inicio,
+      fim: parcelado ? ultimoMesParcela(inicio, parcelas) : null,
+      parcelas: parcelado ? parcelas : null,
+    });
+  } catch (e) {
+    console.error(e);
+    return erro("Não consegui salvar agora. Tente de novo em alguns segundos.");
+  }
+  refresh();
+  return { salvos: (anterior.salvos ?? 0) + 1, resumo: `${descricao} cadastrada.` };
 }

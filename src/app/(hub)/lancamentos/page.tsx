@@ -10,6 +10,7 @@ import { contexto } from "../_ui/contexto";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
 import { painelRecorrencias } from "@/modules/financeiro/recorrencias";
 import { Abas } from "./abas";
+import { NovaRecorrente } from "./nova-recorrente";
 import { NovoLancamento } from "./novo-lancamento";
 import { Recorrentes } from "./recorrentes";
 
@@ -48,7 +49,10 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/lancamentos">, "searc
   if (sp.aba === "recorrentes") {
     return (
       <div key="recorrentes">
-        <Abas atual="recorrentes" qtdRecorrentes={painel.qtdAtivas} />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <Abas atual="recorrentes" qtdRecorrentes={painel.qtdAtivas} />
+          <NovaRecorrente opcoes={await opcoesDeFiltro(loja.id)} />
+        </div>
         <Recorrentes painel={painel} />
       </div>
     );
