@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { IconeSeta, IconeX } from "../../_ui/icones";
-import { removerChave, salvarChave, type EstadoChave } from "../jarvis/actions";
 
 /**
  * Jarvis: assessor de voz do HUB.
  * - Com o microfone ligado, fica esperando "Olá Jarvis" (reconhecimento de voz do próprio Chrome, em pt-BR).
- * - Ouve o pedido, manda para /jarvis (que consulta os dados com o Claude, só leitura) e responde falando e na tela.
+ * - Ouve o pedido, manda para /jarvis (que entende o pedido e consulta os dados, só leitura) e responde falando e na tela.
  * - Também aceita pergunta digitada. Ouvir não conta como uso: o login continua expirando após 30 min parado.
  */
 
@@ -83,7 +82,6 @@ export function Jarvis() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [suporte, setSuporte] = useState({ ouvir: true, falar: true });
   const [voz, setVoz] = useState(true);
-  const [config, setConfig] = useState<{ configurado: boolean; podeConfigurar: boolean } | null>(null);
 
   const faseRef = useRef<Fase>("parado");
   const ativoRef = useRef(false);
@@ -101,13 +99,6 @@ export function Jarvis() {
   }, []);
 
   useEffect(() => { fimRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [conversa, parcial, aberto]);
-
-  const carregarConfig = useCallback(async () => {
-    try {
-      const r = await fetch("/jarvis", { redirect: "manual", cache: "no-store" });
-      if (r.ok) setConfig(await r.json());
-    } catch { /* sem rede: tenta de novo ao abrir */ }
-  }, []);
 
   // ------------------------------------------------------------- Ouvir ---
 
@@ -183,9 +174,8 @@ export function Jarvis() {
         setTimeout(() => router.replace("/login"), 1800);
         return;
       }
-      const d = (await r.json().catch(() => ({}))) as { resposta?: string; abrir?: string; erro?: string; semChave?: boolean };
+      const d = (await r.json().catch(() => ({}))) as { resposta?: string; abrir?: string; erro?: string };
       if (!r.ok || !d.resposta) {
-        if (d.semChave) void carregarConfig();
         adicionar({ de: "jarvis", texto: d.erro ?? "Não consegui responder agora.", erro: true });
         setFase(ativoRef.current ? "aguardando" : "parado");
         iniciarEscuta();
@@ -199,7 +189,7 @@ export function Jarvis() {
       setFase(ativoRef.current ? "aguardando" : "parado");
       iniciarEscuta();
     }
-  }, [adicionar, carregarConfig, falar, iniciarEscuta, pausarEscuta, router, setFase]);
+  }, [adicionar, falar, iniciarEscuta, pausarEscuta, router, setFase]);
 
   const perguntarRef = useRef(perguntar);
   useEffect(() => { perguntarRef.current = perguntar; }, [perguntar]);
@@ -217,7 +207,6 @@ export function Jarvis() {
     queueMicrotask(() => {
       setSuporte({ ouvir: Boolean(Classe), falar: podeFalar });
       setVoz(vozSalva);
-      void carregarConfig();
     });
     if (!Classe) return;
 
@@ -287,7 +276,7 @@ export function Jarvis() {
       if (podeFalar) window.speechSynthesis.cancel();
       if (prazoRef.current) clearTimeout(prazoRef.current);
     };
-  }, [carregarConfig, setFase]);
+  }, [setFase]);
 
   function alternarMicrofone() {
     setAviso(null);
@@ -352,16 +341,13 @@ export function Jarvis() {
             </button>
           </header>
 
-          {config && !config.configurado ? (
-            <ConfigurarChave podeConfigurar={config.podeConfigurar} aoSalvar={carregarConfig} />
-          ) : (
-            <>
+          <>
               <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
                 {conversa.length === 0 && !parcial && (
                   <div className="space-y-3 py-2 text-sm text-nevoa/70">
                     <p>Olá! Sou o assessor do seu HUB. Pergunte o que quiser sobre os números da loja.</p>
                     <ul className="space-y-1.5 text-[13px] text-nevoa/55">
-                      {["Qual foi o lucro real de novembro?", "Quanto gastei com fornecedores este mês?", "Quais recorrentes faltam pagar?", "Como estão as vendas do Mercado Livre hoje?", "Abra o relatório de novembro"].map((s) => (
+                      {["Qual foi o lucro de novembro?", "Quanto gastei com marketing este mês?", "Quais contas fixas faltam pagar?", "Como estão as vendas do Mercado Livre hoje?", "Abra o relatório de novembro"].map((s) => (
                         <li key={s}>
                           <button type="button" onClick={() => void perguntar(s)} className="link-sutil text-left">“{s}”</button>
                         </li>
@@ -384,12 +370,6 @@ export function Jarvis() {
               </div>
 
               {aviso && <p className="mx-5 mb-2 rounded-lg border border-alerta/25 bg-alerta/[0.06] px-3 py-2 text-xs text-alerta">{aviso}</p>}
-              {config?.podeConfigurar && conversa.length === 0 && (
-                <button type="button" className="link-sutil mx-5 mb-2 w-fit text-[11px] text-nevoa/40"
-                  onClick={async () => { await removerChave(); await carregarConfig(); }}>
-                  Trocar a chave da Anthropic
-                </button>
-              )}
               {!suporte.ouvir && (
                 <p className="mx-5 mb-2 text-xs text-nevoa/50">Este navegador não ouve comandos de voz. Use o Google Chrome ou digite abaixo.</p>
               )}
@@ -409,8 +389,7 @@ export function Jarvis() {
                   <IconeSeta tamanho={17} className="seta" />
                 </button>
               </form>
-            </>
-          )}
+          </>
         </section>
       )}
 
@@ -442,44 +421,6 @@ function Orbe({ fase, tamanho }: { fase: Fase; tamanho: number }) {
         </span>
       </span>
     </span>
-  );
-}
-
-/** Primeira vez: colar a chave da Anthropic. */
-function ConfigurarChave({ podeConfigurar, aoSalvar }: { podeConfigurar: boolean; aoSalvar: () => Promise<void> }) {
-  const [estado, acao, salvando] = useActionState<EstadoChave, FormData>(async (a, f) => {
-    const r = await salvarChave(a, f);
-    if (r.ok) await aoSalvar();
-    return r;
-  }, {});
-
-  if (!podeConfigurar) {
-    return (
-      <div className="space-y-2 px-5 py-6 text-sm text-nevoa/70">
-        <p>O Jarvis ainda não foi ativado.</p>
-        <p className="text-nevoa/50">Peça ao proprietário do HUB para colar a chave da Anthropic aqui.</p>
-      </div>
-    );
-  }
-  return (
-    <form action={(f) => startTransition(() => acao(f))} className="space-y-4 overflow-y-auto px-5 py-5 text-sm">
-      <div className="space-y-2 text-nevoa/75">
-        <p className="text-creme">Falta só um passo para eu começar a trabalhar.</p>
-        <p>Eu uso a inteligência do Claude, da Anthropic, para entender seus pedidos. Para isso preciso de uma chave:</p>
-        <ol className="list-decimal space-y-1 pl-5 text-[13px] text-nevoa/60">
-          <li>Abra <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer" className="link-sutil text-champanhe">platform.claude.com</a> e entre (ou crie a conta).</li>
-          <li>Em <b className="font-medium text-nevoa/80">Billing</b>, adicione um pouco de crédito (US$ 5 já duram bastante).</li>
-          <li>Em <b className="font-medium text-nevoa/80">API keys</b>, clique em <b className="font-medium text-nevoa/80">Create key</b> e copie.</li>
-          <li>Cole aqui embaixo.</li>
-        </ol>
-        <p className="text-[12px] text-nevoa/45">Cada pergunta custa poucos centavos. A chave fica guardada cifrada no seu banco.</p>
-      </div>
-      <input name="chave" type="password" autoComplete="off" required placeholder="sk-ant-…" className="campo h-11 w-full px-3.5 font-mono text-sm" />
-      {estado.erro && <p className="text-xs text-negativo">{estado.erro}</p>}
-      <button disabled={salvando} className="btn-primario w-full justify-center">
-        {salvando ? "Conferindo a chave…" : "Ativar o Jarvis"}
-      </button>
-    </form>
   );
 }
 

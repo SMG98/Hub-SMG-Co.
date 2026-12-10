@@ -6,7 +6,11 @@ import { hojeBR } from "@/modules/financeiro/recorrencias";
 import { resultadosReais } from "@/modules/financeiro/resultado-real";
 import { FERRAMENTAS, executar } from "./ferramentas";
 
-/** Modelo do Jarvis. Pode ser trocado no .env (JARVIS_MODELO) sem mexer no código. */
+/**
+ * Modo opcional e pago: com ANTHROPIC_API_KEY no .env, o Jarvis usa o Claude para entender
+ * perguntas livres. Sem a chave (padrão), usa o cérebro local (local.ts), sem custo.
+ * Modelo trocável no .env (JARVIS_MODELO) sem mexer no código.
+ */
 const MODELO = process.env.JARVIS_MODELO?.trim() || "claude-opus-5-5";
 const MAX_RODADAS = 6;
 
@@ -123,17 +127,4 @@ function mensagemDeErro(e: unknown) {
   if (e instanceof Anthropic.APIConnectionError) return "Não consegui falar com a Anthropic. Confira a internet.";
   if (e instanceof Anthropic.APIError) return `A Anthropic respondeu com erro (${e.status ?? "?"}). Tente de novo em instantes.`;
   return "Algo deu errado ao pensar na resposta. Tente de novo.";
-}
-
-/** Confere se a chave funciona (sem custo: só lista os modelos). */
-export async function testarChave(chave: string) {
-  try {
-    await new Anthropic({ apiKey: chave, timeout: 15_000, maxRetries: 1 }).models.retrieve(MODELO);
-    return null;
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return "Essa chave não foi aceita pela Anthropic. Copie de novo, inteira (começa com sk-ant-).";
-    if (e instanceof Anthropic.NotFoundError || e instanceof Anthropic.PermissionDeniedError) return null;
-    if (e instanceof Anthropic.APIConnectionError) return "Sem conexão com a Anthropic agora. Confira a internet e tente de novo.";
-    return null;
-  }
 }

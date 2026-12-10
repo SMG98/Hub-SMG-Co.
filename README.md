@@ -98,16 +98,16 @@ saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP)
 ## Jarvis (assessor de voz)
 
 Botão dourado no canto de todas as telas. Com o microfone ligado, diga **"Olá Jarvis"** e faça o pedido
-(ex.: "qual foi o lucro real de novembro?", "quais recorrentes faltam pagar?", "abra o relatório de novembro").
-Ele responde falando e por escrito, e pode abrir a tela certa. Também aceita pergunta digitada.
+(ex.: "qual foi o lucro de novembro?", "quanto paguei à Noriva em outubro?", "quais contas fixas faltam pagar?",
+"abra o relatório de novembro"). Ele responde falando e por escrito, e pode abrir a tela certa. Também aceita pergunta digitada.
 
-- **Só consulta**: não cria, edita nem apaga nada (`src/modules/jarvis/ferramentas.ts`).
+- **Sem custo**: o pedido é entendido dentro do próprio HUB (`src/modules/jarvis/local.ts`: palavras-chave, sinônimos,
+  meses e nomes de categorias, fornecedores, canais e recorrentes, com tolerância a pequenos erros). Nenhuma chave necessária.
+- **Só consulta**: não cria, edita nem apaga nada.
 - Ouve pelo reconhecimento de voz do Google Chrome (pt-BR), só com a aba do HUB aberta. Ouvir não conta como uso:
   o login continua expirando após 30 min parado.
-- Entende os pedidos com o Claude (Anthropic). Na primeira vez, o proprietário cola a chave da API na própria
-  janela do Jarvis (fica cifrada na tabela `configuracoes`). Alternativa: `ANTHROPIC_API_KEY=` no `.env`.
-  Cada pergunta custa poucos centavos de dólar. Modelo padrão `claude-opus-5-5` (troque com `JARVIS_MODELO=`).
-- Precisa da migração `0005_configuracoes` (`npm run db:migrate`).
+- **Opcional (pago)**: com `ANTHROPIC_API_KEY=` no `.env`, passa a usar o Claude para perguntas livres
+  (`src/modules/jarvis/assistente.ts`, modelo trocável com `JARVIS_MODELO=`); se ele falhar, volta para o modo local.
 
 ## Telas
 

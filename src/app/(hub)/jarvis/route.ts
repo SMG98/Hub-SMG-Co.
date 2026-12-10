@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual } from "@/modules/financeiro/consultas";
-import { ErroJarvis, perguntar, type Turno } from "@/modules/jarvis/assistente";
-import { chaveAnthropic } from "@/modules/jarvis/chave";
+import { perguntar, type Turno } from "@/modules/jarvis/assistente";
+import { responderLocal } from "@/modules/jarvis/local";
 
-/** Quem pode colar ou trocar a chave da Anthropic. */
-const PODE_CONFIGURAR = new Set(["proprietario", "admin"]);
-
-/** Situação do Jarvis: já tem chave? este usuário pode configurar? */
-export async function GET() {
-  const usuario = await usuarioAtual();
-  return NextResponse.json({ configurado: Boolean(await chaveAnthropic()), podeConfigurar: PODE_CONFIGURAR.has(usuario.papel) });
-}
-
-/** Uma pergunta ao Jarvis. Só consulta dados; nada é gravado. */
+/**
+ * Uma pergunta ao Jarvis. Só consulta dados; nada é gravado.
+ * Padrão: cérebro local, sem custo. Com ANTHROPIC_API_KEY no .env, usa o Claude (opcional, pago)
+ * e volta para o local se ele falhar.
+ */
 export async function POST(req: Request) {
   await usuarioAtual();
   const corpo = (await req.json().catch(() => null)) as { pergunta?: unknown; historico?: unknown } | null;
@@ -25,15 +20,21 @@ export async function POST(req: Request) {
     .slice(-8)
     .map((t) => ({ de: t.de, texto: t.texto.slice(0, 2000) }));
 
-  const [chave, loja] = await Promise.all([chaveAnthropic(), lojaAtual()]);
-  if (!chave) return NextResponse.json({ erro: "O Jarvis ainda não tem a chave da Anthropic.", semChave: true }, { status: 400 });
+  const loja = await lojaAtual();
   if (!loja) return NextResponse.json({ erro: "Nenhuma loja cadastrada." }, { status: 400 });
 
+  const chave = process.env.ANTHROPIC_API_KEY?.trim();
+  if (chave) {
+    try {
+      return NextResponse.json(await perguntar(chave, loja, pergunta, historico));
+    } catch (e) {
+      console.error("[jarvis] Claude indisponível, usando o modo local:", e instanceof Error ? e.message : e);
+    }
+  }
   try {
-    return NextResponse.json(await perguntar(chave, loja, pergunta, historico));
+    return NextResponse.json(await responderLocal(loja, pergunta, historico));
   } catch (e) {
-    const msg = e instanceof ErroJarvis ? e.message : "Algo deu errado. Tente de novo.";
-    if (!(e instanceof ErroJarvis)) console.error("[jarvis]", e);
-    return NextResponse.json({ erro: msg }, { status: 502 });
+    console.error("[jarvis]", e);
+    return NextResponse.json({ erro: "Algo deu errado ao consultar os dados. Tente de novo." }, { status: 500 });
   }
 }
