@@ -807,6 +807,76 @@ select.campo option { background: #0c1a27; }
   .janela[open], .janela::backdrop, .aviso, .seletor-pilula { animation: none; transition: none; }
 }
 
+/* ───────────────────────── Jarvis (assessor de voz) ───────────────────────── */
+.jarvis-orbe {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border-radius: 9999px; transition: transform 0.5s var(--ease-mola);
+}
+button:hover > .jarvis-orbe { transform: scale(1.07); }
+.jarvis-nucleo {
+  position: absolute; inset: 14%; border-radius: inherit; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 32% 28%, var(--color-champanhe-claro), var(--color-champanhe) 38%, var(--color-champanhe-escuro) 75%, #4d3b1d);
+  box-shadow: 0 0 0 1px rgba(240, 223, 189, 0.45) inset, 0 10px 30px -6px rgba(216, 189, 138, 0.55), 0 0 40px -10px rgba(216, 189, 138, 0.6);
+  transition: filter 0.4s, box-shadow 0.4s;
+}
+.jarvis-anel {
+  position: absolute; inset: 0; border-radius: inherit;
+  border: 1px solid rgba(216, 189, 138, 0.35);
+  background: radial-gradient(circle, transparent 55%, rgba(216, 189, 138, 0.12));
+}
+.jarvis-anel-2 { inset: -6%; border-color: rgba(216, 189, 138, 0.15); }
+.jarvis-ondas { display: flex; align-items: center; gap: 8%; height: 38%; width: 46%; }
+.jarvis-ondas i {
+  flex: 1; height: 22%; border-radius: 9999px; background: rgba(12, 26, 39, 0.85);
+  transition: height 0.3s var(--ease-mola);
+}
+/* Desligado: apagado. */
+.jarvis-orbe[data-fase="parado"] .jarvis-nucleo { filter: saturate(0.25) brightness(0.65); box-shadow: 0 0 0 1px rgba(196, 203, 208, 0.25) inset; }
+.jarvis-orbe[data-fase="parado"] .jarvis-anel { border-color: rgba(196, 203, 208, 0.15); background: none; }
+/* Aguardando "Olá Jarvis": respira devagar. */
+.jarvis-orbe[data-fase="aguardando"] .jarvis-anel { animation: jarvis-respira 3.2s ease-in-out infinite; }
+.jarvis-orbe[data-fase="aguardando"] .jarvis-anel-2 { animation-delay: 1.6s; }
+/* Ouvindo: ondas de radar e barras vivas. */
+.jarvis-orbe[data-fase="ouvindo"] .jarvis-anel { animation: jarvis-radar 1.4s var(--ease-saida) infinite; border-color: rgba(240, 223, 189, 0.7); }
+.jarvis-orbe[data-fase="ouvindo"] .jarvis-anel-2 { animation-delay: 0.7s; }
+.jarvis-orbe[data-fase="ouvindo"] .jarvis-ondas i,
+.jarvis-orbe[data-fase="falando"] .jarvis-ondas i { animation: jarvis-barra 0.9s ease-in-out infinite; }
+.jarvis-ondas i:nth-child(2) { animation-delay: 0.15s !important; }
+.jarvis-ondas i:nth-child(3) { animation-delay: 0.3s !important; }
+.jarvis-ondas i:nth-child(4) { animation-delay: 0.45s !important; }
+.jarvis-ondas i:nth-child(5) { animation-delay: 0.6s !important; }
+/* Pensando: anel dourado girando. */
+.jarvis-orbe[data-fase="pensando"] .jarvis-anel {
+  border: 2px solid transparent; border-top-color: var(--color-champanhe-claro); border-right-color: rgba(216, 189, 138, 0.4);
+  animation: gira 0.9s linear infinite;
+}
+.jarvis-orbe[data-fase="pensando"] .jarvis-anel-2 { border: 1px solid transparent; border-bottom-color: rgba(216, 189, 138, 0.5); animation: gira 1.6s linear infinite reverse; }
+.jarvis-orbe[data-fase="pensando"] .jarvis-nucleo { animation: jarvis-brilha 1.2s ease-in-out infinite; }
+/* Falando: brilho pulsando com a voz. */
+.jarvis-orbe[data-fase="falando"] .jarvis-nucleo { box-shadow: 0 0 0 1px rgba(240, 223, 189, 0.6) inset, 0 0 50px -4px rgba(216, 189, 138, 0.8); }
+.jarvis-orbe[data-fase="falando"] .jarvis-anel { animation: jarvis-radar 2s var(--ease-saida) infinite; }
+
+@keyframes jarvis-respira { 0%, 100% { transform: scale(1); opacity: 0.55; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes jarvis-radar { from { transform: scale(0.9); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes jarvis-barra { 0%, 100% { height: 22%; } 50% { height: 100%; } }
+@keyframes jarvis-brilha { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
+
+.jarvis-painel { animation: jarvis-abre 0.45s var(--ease-mola) both; transform-origin: bottom right; }
+@keyframes jarvis-abre { from { opacity: 0; transform: translateY(16px) scale(0.94); filter: blur(6px); } }
+.jarvis-bolha {
+  width: fit-content; max-width: 100%; border-radius: 1rem; padding: 0.6rem 0.9rem;
+  font-size: 0.875rem; line-height: 1.5; white-space: pre-line;
+  animation: entra-suave 0.4s var(--ease-saida) both;
+}
+.jarvis-bolha.ml-8 { margin-left: auto; }
+.jarvis-ponto { width: 6px; height: 6px; border-radius: 9999px; background: var(--color-champanhe); animation: jarvis-ponto 1s ease-in-out infinite; }
+@keyframes jarvis-ponto { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.jarvis-dica { animation: entra-suave 0.5s var(--ease-saida) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-orbe *, .jarvis-painel, .jarvis-bolha { animation: none !important; }
+}
+
 /* ───────────────────────── Impressão / PDF (Relatórios) ───────────────────────── */
 @media print {
   @page { size: A4; margin: 12mm; }

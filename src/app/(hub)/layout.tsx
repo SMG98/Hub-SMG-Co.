@@ -4,6 +4,7 @@ import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual } from "@/modules/financeiro/consultas";
 import { sair } from "../login/actions";
 import { IconeEstoque, IconeFornecedores, IconeLoja, IconeSair, IconeVendas } from "../_ui/icones";
+import { Jarvis } from "./_ui/jarvis";
 import { Navegacao } from "./_ui/navegacao";
 import { TransicaoPagina } from "./_ui/transicao";
 
@@ -127,6 +128,9 @@ export default function HubLayout({ children }: LayoutProps<"/">) {
           SMG &amp; Co. · HUB operacional e financeiro
         </footer>
       </div>
+
+      {/* Assessor de voz, presente em todas as telas */}
+      <Jarvis />
     </div>
   );
 }

@@ -95,6 +95,20 @@ aplicativo no DevCenter do Mercado Livre, colar App ID e Chave secreta, autoriza
 A importação termina conferindo com o painel antigo: 276 lançamentos, entradas R$ 274.110,64,
 saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP) R$ 256.778,58.
 
+## Jarvis (assessor de voz)
+
+Botão dourado no canto de todas as telas. Com o microfone ligado, diga **"Olá Jarvis"** e faça o pedido
+(ex.: "qual foi o lucro real de novembro?", "quais recorrentes faltam pagar?", "abra o relatório de novembro").
+Ele responde falando e por escrito, e pode abrir a tela certa. Também aceita pergunta digitada.
+
+- **Só consulta**: não cria, edita nem apaga nada (`src/modules/jarvis/ferramentas.ts`).
+- Ouve pelo reconhecimento de voz do Google Chrome (pt-BR), só com a aba do HUB aberta. Ouvir não conta como uso:
+  o login continua expirando após 30 min parado.
+- Entende os pedidos com o Claude (Anthropic). Na primeira vez, o proprietário cola a chave da API na própria
+  janela do Jarvis (fica cifrada na tabela `configuracoes`). Alternativa: `ANTHROPIC_API_KEY=` no `.env`.
+  Cada pergunta custa poucos centavos de dólar. Modelo padrão `claude-opus-5-5` (troque com `JARVIS_MODELO=`).
+- Precisa da migração `0005_configuracoes` (`npm run db:migrate`).
+
 ## Telas
 
 - **Início** (`/`): resultado do mês (faturamento, saídas pagas, resultado, a pagar), gráfico faturamento × saídas,

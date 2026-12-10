@@ -334,3 +334,15 @@ export type ItemPedidoMl = {
   id: string; titulo: string; sku: string | null; variacao: string | null;
   qtd: number; preco: number; tarifa: number;
 };
+
+// ---------------------------------------------------------- Configurações ---
+
+/**
+ * Ajustes gerais do HUB (chave → valor). Segredos, como a chave da Anthropic usada
+ * pelo Jarvis, ficam cifrados com a SESSION_SECRET (src/lib/cifra.ts).
+ */
+export const configuracoes = pgTable("configuracoes", {
+  chave: text("chave").primaryKey(),
+  valor: text("valor").notNull(),
+  ...timestamps,
+});
