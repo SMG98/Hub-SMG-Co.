@@ -773,6 +773,13 @@ select.campo option { background: #0c1a27; }
   box-shadow: 0 0 0 1px rgba(51, 140, 237, 0.5) inset, 0 10px 30px -10px rgba(51, 140, 237, 0.6);
 }
 
+/* Variante champanhe (Todo mês / Parcelado), sem a cor de entrada/saída. */
+.seletor-tipo[data-variante="champanhe"] .seletor-pilula {
+  background: linear-gradient(180deg, rgba(216, 189, 138, 0.3), rgba(216, 189, 138, 0.1));
+  box-shadow: 0 0 0 1px rgba(216, 189, 138, 0.45) inset, 0 10px 30px -10px rgba(216, 189, 138, 0.55);
+}
+.seletor-tipo[data-variante="champanhe"][data-tipo="direita"] .seletor-pilula { transform: translateX(100%); }
+
 /* Campo do valor, grande, com brilho champanhe ao focar. */
 .valor-grande {
   background: rgba(4, 8, 13, 0.55);

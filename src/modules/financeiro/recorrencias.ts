@@ -132,3 +132,12 @@ export async function dadosParaLancar(lojaId: string, recorrenciaId: string) {
   if (!cad) return null;
   return { r, cad, mes: painel.hoje };
 }
+
+/** Último mês de um parcelamento que começa em `inicio` e tem `parcelas` parcelas. */
+export const ultimoMesParcela = (inicio: string, parcelas: number) => somaMes(inicio, parcelas - 1);
+
+/** Cadastra uma despesa recorrente (todo mês) ou um parcelamento. */
+export async function criarRecorrencia(dados: typeof R.$inferInsert) {
+  const [row] = await db.insert(R).values(dados).returning();
+  return row;
+}

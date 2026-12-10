@@ -29,13 +29,13 @@ export function Recorrentes({ painel }: { painel: PainelRecorrencias }) {
         </div>
       ) : (
         <Cartao i={5} titulo="Despesas recorrentes" icone={<IconeRepetir tamanho={16} />}>
-          <p className="text-sm text-nevoa/70">Nenhuma despesa recorrente cadastrada.</p>
+          <p className="text-sm text-nevoa/70">Nenhuma despesa recorrente cadastrada. Use o botão Nova recorrente.</p>
         </Cartao>
       )}
 
       <p className="entra px-1 text-xs leading-relaxed text-nevoa/45" style={ordem(6 + itens.length)}>
         Histórico trazido do painel antigo. Pagamentos digitados à mão com o mesmo nome também contam no mês certo.
-        Cadastrar, editar ou encerrar uma recorrente ainda não dá por aqui.
+        Para cadastrar uma nova, use o botão Nova recorrente. Editar ou encerrar uma recorrente ainda não dá por aqui.
       </p>
     </div>
   );
