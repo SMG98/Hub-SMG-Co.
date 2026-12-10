@@ -5,7 +5,19 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const COOKIE_SESSAO = "hub_sessao";
-export const DURACAO_SESSAO_DIAS = 7;
+/**
+ * Sem uso por este tempo, o HUB pede login de novo. Cada página aberta
+ * renova o prazo (ver proxy.ts). O cookie também some ao fechar o navegador.
+ */
+export const INATIVIDADE_MIN = 30;
+
+/** Opções do cookie: sem maxAge/expires = cookie de sessão do navegador. */
+export const OPCOES_COOKIE = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+};
 
 export type Sessao = { usuarioId: string; nome: string; papel: string };
 
@@ -19,15 +31,21 @@ export async function assinarSessao(sessao: Sessao) {
   return new SignJWT(sessao)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${DURACAO_SESSAO_DIAS}d`)
+    .setExpirationTime(`${INATIVIDADE_MIN}m`)
     .sign(chave());
 }
 
-export async function lerToken(token: string | undefined): Promise<Sessao | null> {
+/** Sessão válida e, em `emitidoEm`, quando o token foi assinado (segundos). */
+export async function lerToken(token: string | undefined): Promise<(Sessao & { emitidoEm: number }) | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, chave(), { algorithms: ["HS256"] });
-    return { usuarioId: String(payload.usuarioId), nome: String(payload.nome), papel: String(payload.papel) };
+    return {
+      usuarioId: String(payload.usuarioId),
+      nome: String(payload.nome),
+      papel: String(payload.papel),
+      emitidoEm: Number(payload.iat ?? 0),
+    };
   } catch {
     return null;
   }

@@ -111,7 +111,7 @@ Faturamento não inclui entradas marcadas como "não é venda" (o resgate XP de 
 ## Login
 
 Todo o HUB exige login (usuário e senha). As senhas ficam só como hash (scrypt) na tabela `usuarios`;
-a sessão é um cookie assinado com `SESSION_SECRET`, válido por 7 dias. Papéis: `proprietario`
+a sessão é um cookie assinado com `SESSION_SECRET`, que vale só enquanto o navegador estiver aberto e expira após 30 minutos sem uso (o prazo renova a cada página aberta; a sincronização automática do Mercado Livre não conta como uso). Papéis: `proprietario`
 (Stevam Gonçalves), `admin` e `operador`. `npm run usuario:criar` cria ou troca a senha de um usuário;
 sem `--senha`, gera uma aleatória e mostra uma única vez.
 
