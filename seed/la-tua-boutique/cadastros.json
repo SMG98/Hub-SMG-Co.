@@ -62,8 +62,15 @@
       "valor": 149.9,
       "cat": "Custo Fixo",
       "meses": [
-        "2026-08"
-      ]
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "tipo": "recorrente",
+      "dia": 30,
+      "conta": "Mercado Pago",
+      "meio": "PIX"
     },
     {
       "recId": "rmsxneaktgvq",
@@ -73,8 +80,13 @@
       "meses": [
         "2026-08",
         "2026-09",
+        "2026-10",
         "2026-11"
-      ]
+      ],
+      "tipo": "recorrente",
+      "dia": 10,
+      "conta": "Mercado Pago",
+      "meio": "PIX"
     },
     {
       "recId": "rmsxnohjem1b",
@@ -86,7 +98,14 @@
         "2026-09",
         "2026-10",
         "2026-11"
-      ]
+      ],
+      "tipo": "parcelamento",
+      "dia": 10,
+      "parcelas": 10,
+      "inicio": "2026-08",
+      "fim": "2027-05",
+      "conta": "Mercado Pago",
+      "meio": "PIX"
     },
     {
       "recId": "rmt1jog9f8gw",
@@ -96,8 +115,13 @@
       "meses": [
         "2026-08",
         "2026-09",
-        "2026-10"
-      ]
+        "2026-10",
+        "2026-11"
+      ],
+      "tipo": "recorrente",
+      "dia": 20,
+      "conta": "Mercado Pago",
+      "meio": "PIX"
     }
   ]
 }

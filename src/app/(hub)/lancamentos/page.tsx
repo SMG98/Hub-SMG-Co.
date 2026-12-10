@@ -8,7 +8,10 @@ import { IconeBusca, IconeFiltro, IconeLista, IconeX } from "../../_ui/icones";
 import { Cartao, Carregando, Indicador, SemLoja, Titulo } from "../_ui/basicos";
 import { contexto } from "../_ui/contexto";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
+import { painelRecorrencias } from "@/modules/financeiro/recorrencias";
+import { Abas } from "./abas";
 import { NovoLancamento } from "./novo-lancamento";
+import { Recorrentes } from "./recorrentes";
 
 export const metadata = { title: "Lançamentos · HUB SMG & Co." };
 
@@ -20,7 +23,7 @@ export default function Lancamentos(props: PageProps<"/lancamentos">) {
         <Suspense fallback={null}><BotaoNovo /></Suspense>
       </Titulo>
       <Suspense fallback={<div className="space-y-6"><Carregando altura="h-48" /><Carregando altura="h-28" /><Carregando altura="h-96" /></div>}>
-        <Lista searchParams={props.searchParams} />
+        <Conteudo searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
@@ -35,10 +38,30 @@ async function BotaoNovo() {
 const uuid = (v: unknown) =>
   typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined;
 
-async function Lista({ searchParams }: Pick<PageProps<"/lancamentos">, "searchParams">) {
+type Busca = Record<string, string | string[] | undefined>;
+
+async function Conteudo({ searchParams }: Pick<PageProps<"/lancamentos">, "searchParams">) {
   const { loja } = await contexto();
   if (!loja) return <SemLoja />;
   const sp = await searchParams;
+  const painel = await painelRecorrencias(loja.id);
+  if (sp.aba === "recorrentes") {
+    return (
+      <div key="recorrentes">
+        <Abas atual="recorrentes" qtdRecorrentes={painel.qtdAtivas} />
+        <Recorrentes painel={painel} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Abas atual="todos" qtdRecorrentes={painel.qtdAtivas} />
+      <Lista lojaId={loja.id} sp={sp} />
+    </div>
+  );
+}
+
+async function Lista({ lojaId, sp }: { lojaId: string; sp: Busca }) {
   const um = (k: string) => (Array.isArray(sp[k]) ? sp[k][0] : sp[k]);
 
   const filtros: FiltrosLancamentos = {
@@ -53,9 +76,9 @@ async function Lista({ searchParams }: Pick<PageProps<"/lancamentos">, "searchPa
   };
 
   const [itens, meses, op] = await Promise.all([
-    listarLancamentos(loja.id, filtros),
-    mesesComDados(loja.id),
-    opcoesDeFiltro(loja.id),
+    listarLancamentos(lojaId, filtros),
+    mesesComDados(lojaId),
+    opcoesDeFiltro(lojaId),
   ]);
   const entradas = itens.filter((l) => l.tipo === "entrada").reduce((s, l) => s + l.valor, 0);
   const saidas = itens.filter((l) => l.tipo === "saida").reduce((s, l) => s + l.valor, 0);
