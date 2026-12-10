@@ -8,11 +8,13 @@ import {
   IconeRelogio, IconeRepetir, IconeSaida, IconeTendencia,
 } from "../../_ui/icones";
 import { Cartao, Carregando, Indicador, LinkSeta, SemLoja, Titulo, Variacao, ordem } from "../_ui/basicos";
+import { Contador } from "../_ui/contador";
 import { contexto } from "../_ui/contexto";
 import { escolherMes } from "../_ui/mes";
 import { SeletorMes } from "../_ui/seletor-mes";
 import { BotaoImprimir } from "./botao-imprimir";
 import { GraficoFluxo } from "./grafico-fluxo";
+import { JanelaResultado } from "./janela-resultado";
 
 export const metadata = { title: "Relatórios · HUB SMG & Co." };
 
@@ -73,16 +75,31 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/relatorios">, "search
             )}
           </div>
           <QuadrosDoAno quadros={quadros} atual={mes} hoje={hoje} />
+          <p className="mt-3 text-[11px] text-nevoa/45">
+            Barras: entrou e saiu da conta. <span className="text-champanhe">◆</span> = lucro real do mês fechado; sem o ◆, o número é o saldo do caixa.
+          </p>
         </section>
 
         <Resumo r={r} emAndamento={emAndamento} />
 
+        <ResultadoRealSecao r={r} />
+
+        <div className="entra pt-4" style={ordem(3)}>
+          <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.3em] text-champanhe">
+            <span className="h-px w-6 bg-champanhe/60" />Caixa do mês
+          </p>
+          <p className="mt-2 max-w-3xl text-sm text-nevoa/60">
+            Daqui para baixo é o dinheiro que passou pela conta no mês, pelos lançamentos. O Mercado Livre entra como saque
+            do Mercado Pago (não como venda), e os fornecedores aparecem quando são pagos, por isso o caixa não bate com o resultado real das vendas.
+          </p>
+        </div>
+
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Indicador i={3} rotulo="Faturamento" valor={r.doMes.faturamento} icone={<IconeTendencia tamanho={16} />}
+          <Indicador i={3} rotulo="Entrou na conta (vendas)" valor={r.doMes.faturamento} icone={<IconeTendencia tamanho={16} />}
             detalhe={<Comparacoes atual={r.doMes.faturamento} anterior={r.doAnterior.faturamento} media={r.media.faturamento} rotulo={rotAnt} temMedia={r.media.meses > 0} />} />
           <Indicador i={4} rotulo="Saídas pagas" valor={r.doMes.saidasPagas} icone={<IconeSaida tamanho={16} />}
             detalhe={<Comparacoes atual={r.doMes.saidasPagas} anterior={r.doAnterior.saidasPagas} media={r.media.saidasPagas} rotulo={rotAnt} temMedia={r.media.meses > 0} />} />
-          <Indicador i={5} rotulo="Resultado" valor={r.doMes.resultado} negativo={r.doMes.resultado < 0} icone={<IconeBalanca tamanho={16} />}
+          <Indicador i={5} rotulo="Saldo do caixa" valor={r.doMes.resultado} negativo={r.doMes.resultado < 0} icone={<IconeBalanca tamanho={16} />}
             detalhe={<Comparacoes reais atual={r.doMes.resultado} anterior={r.doAnterior.resultado} media={r.media.resultado} rotulo={rotAnt} temMedia={r.media.meses > 0} temAnterior={r.temAnterior} />} />
           <Indicador i={6} rotulo="A pagar no mês" valor={r.doMes.aPagar} icone={<IconeRelogio tamanho={16} />}
             detalhe={r.pendentes.length
@@ -180,16 +197,24 @@ function QuadrosDoAno({ quadros, atual, hoje }: { quadros: Quadro[]; atual: stri
             </div>
             {q.temDados ? (
               <>
-                <p className="mt-2 whitespace-nowrap text-[11px] tabular-nums text-creme/90">{brlCompacto(q.faturamento || q.vendasMl)}</p>
+                <p className="mt-2 whitespace-nowrap text-[11px] tabular-nums text-creme/90">{brlCompacto(q.real?.vendas || q.faturamento || q.vendasMl)}</p>
                 <div className="mt-2 flex h-8 items-end gap-1">
                   <span className="w-1/2 rounded-t-sm bg-gradient-to-t from-entrada/40 to-entrada barra-sobe"
                     style={{ height: `${Math.max(4, (q.faturamento / max) * 100)}%`, animationDelay: `${200 + n * 50}ms` }} />
                   <span className="w-1/2 rounded-t-sm bg-gradient-to-t from-saida/40 to-saida barra-sobe"
                     style={{ height: `${Math.max(4, (q.saidas / max) * 100)}%`, animationDelay: `${240 + n * 50}ms` }} />
                 </div>
-                <p className={`mt-2 whitespace-nowrap text-[10px] tabular-nums ${q.resultado < 0 ? "text-negativo" : "text-nevoa/60"}`}>
-                  {q.resultado >= 0 ? "+" : ""}{brlCompacto(q.resultado).replace("R$ -", "−R$ ")}
-                </p>
+                {q.real ? (
+                  <p className={`mt-2 whitespace-nowrap text-[10px] font-medium tabular-nums ${q.real.lucroReal < 0 ? "text-negativo" : "text-champanhe"}`}
+                    title="Lucro real do mês fechado">
+                    ◆ {q.real.lucroReal >= 0 ? "+" : ""}{brlCompacto(q.real.lucroReal).replace("R$ -", "−R$ ")}
+                  </p>
+                ) : (
+                  <p className={`mt-2 whitespace-nowrap text-[10px] tabular-nums ${q.resultado < 0 ? "text-negativo" : "text-nevoa/60"}`}
+                    title="Saldo do caixa (mês sem resultado real fechado)">
+                    {q.resultado >= 0 ? "+" : ""}{brlCompacto(q.resultado).replace("R$ -", "−R$ ")}
+                  </p>
+                )}
               </>
             ) : (
               <p className="mt-3 text-[10px] uppercase tracking-wider text-nevoa/35">{futuro ? "ainda não chegou" : "sem dados"}</p>
@@ -258,12 +283,27 @@ function Resumo({ r, emAndamento }: { r: RelatorioMes; emAndamento: boolean }) {
     return Math.abs(p) < 0.5 ? `, praticamente igual a ${mesCurto(r.anterior)}` : `, ${Math.abs(p).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% ${p > 0 ? "acima" : "abaixo"} de ${mesCurto(r.anterior)}`;
   };
 
+  const real = r.real;
+  if (real) {
+    frases.push(<>{nomeMesTitulo(r.mes)} vendeu {b(brl(real.aprovadas))} (já sem cancelados e devoluções)
+      {real.paresVendidos ? <> em {b(real.paresVendidos.toLocaleString("pt-BR"))} pares</> : null} e deu {b(brl(real.lucroReal), neg(real.lucroReal))} de lucro real
+      {real.aprovadas ? <> ({margem(real.lucroReal, real.aprovadas)} das vendas)</> : null}.</>);
+    if (r.realAnterior) {
+      const dif = real.lucroReal - r.realAnterior.lucroReal;
+      frases.push(<> Em {mesCurto(r.anterior)} o lucro real foi {brl(r.realAnterior.lucroReal)} ({dif >= 0 ? "+" : "−"}{brl(Math.abs(dif))} agora).</>);
+    }
+  }
   if (d.qtd === 0) {
-    frases.push(<>Não há lançamentos financeiros em {nomeMes(r.mes)}.</>);
+    if (!real) frases.push(<>Não há lançamentos financeiros em {nomeMes(r.mes)}.</>);
+  } else if (real) {
+    frases.push(<> No caixa, entraram {b(brl(d.entradas))} na conta e foram pagos {b(brl(d.saidasPagas))}.</>);
+    const [forn] = r.fornecedores;
+    if (forn) frases.push(<> O principal fornecedor pago foi {b(forn.nome)}, com {brl(forn.total)}.</>);
+    if (d.aPagar) frases.push(<> Ficaram {b(brl(d.aPagar))} a pagar nos lançamentos.</>);
   } else {
-    frases.push(<>{nomeMesTitulo(r.mes)} {emAndamento ? "está, até agora, com" : "fechou com"} faturamento de {b(brl(d.faturamento))}{varia(d.faturamento, r.doAnterior.faturamento)}.</>);
-    frases.push(<> As saídas pagas somaram {b(brl(d.saidasPagas))} e o resultado {emAndamento ? "está em" : "foi de"} {b(brl(d.resultado), neg(d.resultado))}
-      {d.faturamento ? <> (margem de {margem(d.resultado, d.faturamento)})</> : null}.</>);
+    frases.push(<>{nomeMesTitulo(r.mes)} {emAndamento ? "está, até agora, com" : "fechou com"} {b(brl(d.faturamento))} de vendas entrando na conta{varia(d.faturamento, r.doAnterior.faturamento)}.</>);
+    frases.push(<> As saídas pagas somaram {b(brl(d.saidasPagas))} e o saldo do caixa {emAndamento ? "está em" : "foi de"} {b(brl(d.resultado), neg(d.resultado))}.
+      {" "}O resultado real deste mês ainda não foi fechado.</>);
     const [top] = r.categorias;
     if (top?.atual) {
       frases.push(<> O maior gasto foi com {b(top.nome)}: {brl(top.atual)}, {pct((top.atual / d.saidasPagas) * 100)} das saídas.</>);
@@ -571,6 +611,122 @@ function Acumulado({ r }: { r: RelatorioMes }) {
         {caixa("Resultado", <span className={neg(a.resultado)}>{brl(a.resultado)}</span>, a.faturamento ? `margem de ${margem(a.resultado, a.faturamento)}` : undefined)}
         {a.melhor && caixa("Melhor mês", nomeMesTitulo(a.melhor.mes).replace(/ de \d+$/, ""), `resultado de ${brl(a.melhor.resultado)}`)}
         {a.pior && a.meses > 1 && caixa("Mês mais fraco", nomeMesTitulo(a.pior.mes).replace(/ de \d+$/, ""), <span className={neg(a.pior.resultado)}>resultado de {brl(a.pior.resultado)}</span>)}
+      </div>
+    </Cartao>
+  );
+}
+
+/** Das vendas ao lucro real (competência), como no Resumo Financeiro do Mercado Turbo. */
+function ResultadoRealSecao({ r }: { r: RelatorioMes }) {
+  const x = r.real;
+  const valores = x ? {
+    faturamentoBruto: x.faturamentoBruto, cancelado: x.cancelado, custoProdutos: x.custoProdutos, tarifa: x.tarifa,
+    frete: x.frete, imposto: x.imposto, ads: x.ads, despesasOperacao: x.despesasOperacao, custosFixos: x.custosFixos,
+    proLabore: x.proLabore, paresVendidos: x.paresVendidos, fonte: x.fonte, obs: x.obs,
+    saldoConta: x.caixa?.saldoConta ?? null, aReceber: x.caixa?.aReceber ?? null, aPagarFornecedores: x.caixa?.aPagarFornecedores ?? null,
+  } : null;
+
+  if (!x) {
+    return (
+      <section className="cartao entra flex flex-wrap items-center gap-4 p-6" style={ordem(3)}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-champanhe/10 text-champanhe ring-1 ring-champanhe/25"><IconeBalanca tamanho={17} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-2xl">Resultado real ainda não fechado</p>
+          <p className="mt-1 text-sm text-nevoa/60">
+            Digite os números do Resumo Financeiro do Mercado Turbo (faturamento, custo, tarifa, frete) e o que foi pago de Ads e imposto
+            para ver o lucro real de {nomeMes(r.mes)}. Abaixo está só o caixa.
+          </p>
+        </div>
+        <JanelaResultado mes={r.mes} valores={null} rotuloBotao="Fechar resultado do mês" />
+      </section>
+    );
+  }
+
+  const base = x.aprovadas || 1;
+  type LinhaConta = { rotulo: string; valor: number; tipo: "inicio" | "menos" | "sub" | "total" };
+  const todas: LinhaConta[] = [
+    { rotulo: "Faturamento bruto", valor: x.faturamentoBruto, tipo: "inicio" },
+    { rotulo: "Cancelado e devolvido", valor: x.cancelado, tipo: "menos" },
+    { rotulo: "Vendas aprovadas", valor: x.aprovadas, tipo: "sub" },
+    { rotulo: "Custo dos pares vendidos", valor: x.custoProdutos, tipo: "menos" },
+    { rotulo: "Tarifa do Mercado Livre", valor: x.tarifa, tipo: "menos" },
+    { rotulo: "Frete vendedor", valor: x.frete, tipo: "menos" },
+    { rotulo: "Imposto", valor: x.imposto, tipo: "menos" },
+    { rotulo: "Lucro bruto", valor: x.lucroBruto, tipo: "total" },
+    { rotulo: "Mercado Ads", valor: x.ads, tipo: "menos" },
+    { rotulo: "Despesas da operação", valor: x.despesasOperacao, tipo: "menos" },
+    { rotulo: "Custos fixos", valor: x.custosFixos, tipo: "menos" },
+    { rotulo: "Lucro líquido", valor: x.lucroLiquido, tipo: "total" },
+    { rotulo: "Pró-labore (retirada)", valor: x.proLabore, tipo: "menos" },
+    { rotulo: "Lucro real", valor: x.lucroReal, tipo: "total" },
+  ];
+  const linhas = todas.filter((l) => l.tipo !== "menos" || l.valor);
+  const max = Math.max(1, x.faturamentoBruto);
+  const porPar = (v: number) => (x.paresVendidos ? brl(v / x.paresVendidos) : null);
+  const ant = r.realAnterior;
+
+  return (
+    <Cartao i={3} titulo="Resultado real do mês" icone={<IconeBalanca tamanho={16} />}
+      sub={<>Das vendas ao lucro{x.fonte ? <> · {x.fonte}</> : null}</>}
+      acao={<JanelaResultado mes={r.mes} valores={valores} rotuloBotao="Corrigir números" />}>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {([
+          ["Vendas aprovadas", x.aprovadas, ant?.aprovadas, x.paresVendidos ? `${x.paresVendidos.toLocaleString("pt-BR")} pares` : undefined],
+          ["Lucro bruto", x.lucroBruto, ant?.lucroBruto, `${margem(x.lucroBruto, base)} · ${porPar(x.lucroBruto) ?? ""}${x.paresVendidos ? " por par" : ""}`],
+          ["Lucro líquido", x.lucroLiquido, ant?.lucroLiquido, `${margem(x.lucroLiquido, base)} · ${porPar(x.lucroLiquido) ?? ""}${x.paresVendidos ? " por par" : ""}`],
+          ["Lucro real", x.lucroReal, ant?.lucroReal, `${margem(x.lucroReal, base)} · ${porPar(x.lucroReal) ?? ""}${x.paresVendidos ? " por par" : ""}`],
+        ] as const).map(([rot, v, vAnt, det], n) => (
+          <div key={rot} className={`rounded-xl border p-4 ${rot === "Lucro real" ? "border-champanhe/40 bg-champanhe/[0.07]" : "border-white/[0.06] bg-white/[0.02]"}`}>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-nevoa/55">{rot}</p>
+            <p className={`mt-2 text-2xl font-semibold tabular-nums ${v < 0 ? "text-negativo" : rot === "Lucro real" ? "text-champanhe-claro" : ""}`}>
+              <Contador valor={v} atraso={250 + n * 80} />
+            </p>
+            {det && <p className="mt-1.5 text-[11px] text-nevoa/55">{det.replace(/ · $/, "")}</p>}
+            {vAnt !== undefined && <div className="mt-1.5 text-[11px]"><DiferencaReais atual={v} anterior={vAnt} rotulo={mesCurto(r.anterior)} /></div>}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <ul className="lg:col-span-3">
+          {linhas.map((l, n) => (
+            <li key={l.rotulo} className={`entra-suave grid grid-cols-[1fr_auto] items-center gap-x-4 py-1.5 text-sm ${l.tipo === "total" ? "mt-1 border-t border-white/[0.08] pt-2.5 font-semibold" : ""}`}
+              style={{ "--i": n } as CSSProperties}>
+              <span className={l.tipo === "menos" ? "pl-4 text-nevoa/75" : l.rotulo === "Lucro real" ? "text-champanhe-claro" : ""}>
+                {l.tipo === "menos" ? "− " : ""}{l.rotulo}
+              </span>
+              <span className={`tabular-nums ${l.tipo === "menos" ? "text-nevoa/75" : ""} ${l.valor < 0 ? "text-negativo" : ""}`}>
+                {brl(l.valor)}
+                <span className="ml-2 inline-block w-12 text-right text-[11px] font-normal text-nevoa/45">
+                  {l.tipo === "inicio" ? "" : pct((l.valor / base) * 100)}
+                </span>
+              </span>
+              <span className="col-span-2 mt-1 h-1 rounded-full bg-white/[0.03]">
+                <span className={`barra-estica block h-1 rounded-full ${l.tipo === "menos" ? "bg-saida/70" : l.tipo === "total" ? "bg-champanhe" : "bg-entrada/80"}`}
+                  style={{ width: `${Math.max(0.5, (Math.abs(l.valor) / max) * 100)}%`, animationDelay: `${200 + n * 50}ms` }} />
+              </span>
+            </li>
+          ))}
+          <li className="mt-3 text-[11px] text-nevoa/45">% sobre as vendas aprovadas.</li>
+        </ul>
+
+        <div className="space-y-4 lg:col-span-2">
+          {x.caixa && (
+            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-sm">
+              <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Posição de caixa no fechamento</p>
+              <p className="flex justify-between py-1"><span className="text-nevoa/75">Na conta</span><span className="tabular-nums">{brl(x.caixa.saldoConta)}</span></p>
+              <p className="flex justify-between py-1"><span className="text-nevoa/75">A receber do Mercado Livre</span><span className="tabular-nums">{brl(x.caixa.aReceber)}</span></p>
+              <p className="flex justify-between py-1"><span className="text-nevoa/75">A pagar aos fornecedores</span><span className="tabular-nums text-negativo">−{brl(x.caixa.aPagarFornecedores)}</span></p>
+              <p className="mt-2 flex justify-between border-t border-white/[0.08] pt-2 font-semibold">
+                <span>Posição de caixa</span><span className={`tabular-nums ${neg(x.caixa.posicao)}`}>{brl(x.caixa.posicao)}</span>
+              </p>
+            </div>
+          )}
+          {x.obs && <p className="rounded-xl border border-champanhe/15 bg-champanhe/[0.04] p-4 text-xs leading-relaxed text-nevoa/75">{x.obs}</p>}
+          <p className="text-[11px] text-nevoa/45">
+            Este é o resultado das vendas do mês (competência). Ele não soma com o caixa abaixo: o caixa mostra quando o dinheiro entrou e saiu.
+          </p>
+        </div>
       </div>
     </Cartao>
   );

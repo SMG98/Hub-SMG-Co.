@@ -40,3 +40,13 @@ export const mesValido = (v: unknown): v is string => typeof v === "string" && /
 
 /** "2026-07" → "Julho de 2026" */
 export const nomeMesTitulo = (mes: string) => nomeMes(mes).replace(/^./, (c) => c.toUpperCase());
+
+/** "1.234,56", "1234,56", "1234.56" ou "R$ 1.234" → 1234.56 (null se não for número). */
+export function lerValorBR(bruto: string): number | null {
+  let t = bruto.replace(/[R$\s]/g, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  return Number(t);
+}
