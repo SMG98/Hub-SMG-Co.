@@ -3,6 +3,7 @@ import { mesAnterior } from "@/lib/formato";
 import * as ml from "@/modules/mercado-livre/consultas";
 import { entradasPorCanal, listarLancamentos, resumoPorMes, saidasPorCategoria, totais } from "./consultas";
 import { painelRecorrencias } from "./recorrencias";
+import { resultadoReal, resultadosReais } from "./resultado-real";
 
 /**
  * Relatório completo de um mês: totais com comparação (mês anterior e média),
@@ -27,20 +28,23 @@ function comparar(atual: Item[], anterior: Item[]) {
 
 /** Meses (AAAA-MM) com algum dado: lançamentos ou vendas do Mercado Livre. Mais recente primeiro. */
 export async function mesesDoRelatorio(lojaId: string) {
-  const [fin, vendas] = await Promise.all([resumoPorMes(lojaId), ml.mesesComVendas(lojaId)]);
-  return [...new Set([...fin.map((f) => f.mes), ...vendas])].sort().reverse();
+  const [fin, vendas, reais] = await Promise.all([resumoPorMes(lojaId), ml.mesesComVendas(lojaId), resultadosReais(lojaId)]);
+  return [...new Set([...fin.map((f) => f.mes), ...vendas, ...reais.map((r) => r.mes)])].sort().reverse();
 }
 
 /** Um quadro por mês do ano (jan a dez), com o resumo de cada um. */
 export async function anoEmMeses(lojaId: string, ano: string) {
-  const [fin, vendas] = await Promise.all([resumoPorMes(lojaId), ml.porMes(lojaId)]);
+  const [fin, vendas, reais] = await Promise.all([resumoPorMes(lojaId), ml.porMes(lojaId), resultadosReais(lojaId)]);
   return Array.from({ length: 12 }, (_, i) => {
     const mes = `${ano}-${String(i + 1).padStart(2, "0")}`;
     const f = fin.find((x) => x.mes === mes);
     const v = vendas.find((x) => x.mes === mes);
+    const real = reais.find((x) => x.mes === mes);
     return {
       mes,
-      temDados: Boolean(f || v?.pedidos),
+      temDados: Boolean(f || v?.pedidos || real),
+      /** Resultado real fechado (vendas → lucro real), quando existe. */
+      real: real ? { vendas: real.aprovadas, lucroReal: real.lucroReal } : null,
       faturamento: f?.faturamento ?? 0,
       saidas: f?.saidasPagas ?? 0,
       resultado: f?.resultado ?? 0,
@@ -52,7 +56,7 @@ export async function anoEmMeses(lojaId: string, ano: string) {
 export async function relatorioDoMes(lojaId: string, mes: string) {
   const ant = mesAnterior(mes);
   const ano = mes.slice(0, 4);
-  const [doMes, doAnterior, porMes, cats, catsAnt, cans, cansAnt, lancs, recs, vendasMl, vendasMlAnt, topMl] =
+  const [doMes, doAnterior, porMes, cats, catsAnt, cans, cansAnt, lancs, recs, vendasMl, vendasMlAnt, topMl, real, realAnterior] =
     await Promise.all([
       totais(lojaId, mes),
       totais(lojaId, ant),
@@ -66,6 +70,8 @@ export async function relatorioDoMes(lojaId: string, mes: string) {
       ml.resumo(lojaId, mes),
       ml.resumo(lojaId, ant),
       ml.maisVendidos(lojaId, mes, 6),
+      resultadoReal(lojaId, mes),
+      resultadoReal(lojaId, ant),
     ]);
 
   // Média dos meses com lançamento (sem contar o próprio mês), para dar escala.
@@ -119,6 +125,9 @@ export async function relatorioDoMes(lojaId: string, mes: string) {
   return {
     mes,
     anterior: ant,
+    /** Resultado real do mês (por competência), se foi fechado. */
+    real,
+    realAnterior,
     doMes,
     doAnterior,
     temAnterior: doAnterior.qtd > 0,

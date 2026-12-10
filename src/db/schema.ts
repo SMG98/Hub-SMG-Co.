@@ -213,6 +213,41 @@ export const mesesFechados = pgTable(
   (t) => [primaryKey({ columns: [t.lojaId, t.mes] })],
 );
 
+/**
+ * Resultado real do mês (por competência), como no Resumo Financeiro do Mercado Turbo:
+ * das vendas ao lucro real. Os lançamentos mostram o caixa (o que passou pela conta);
+ * este fechamento mostra o que o mês de vendas deu de lucro. Valores positivos.
+ */
+export const resultadosMes = pgTable(
+  "resultados_mes",
+  {
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    /** AAAA-MM */
+    mes: char("mes", { length: 7 }).notNull(),
+    faturamentoBruto: numeric("faturamento_bruto", { precision: 14, scale: 2 }).default("0").notNull(),
+    cancelado: numeric("cancelado", { precision: 14, scale: 2 }).default("0").notNull(),
+    /** Custo dos produtos vendidos (pares × custo por par). */
+    custoProdutos: numeric("custo_produtos", { precision: 14, scale: 2 }).default("0").notNull(),
+    tarifa: numeric("tarifa", { precision: 14, scale: 2 }).default("0").notNull(),
+    frete: numeric("frete", { precision: 14, scale: 2 }).default("0").notNull(),
+    imposto: numeric("imposto", { precision: 14, scale: 2 }).default("0").notNull(),
+    ads: numeric("ads", { precision: 14, scale: 2 }).default("0").notNull(),
+    despesasOperacao: numeric("despesas_operacao", { precision: 14, scale: 2 }).default("0").notNull(),
+    custosFixos: numeric("custos_fixos", { precision: 14, scale: 2 }).default("0").notNull(),
+    proLabore: numeric("pro_labore", { precision: 14, scale: 2 }).default("0").notNull(),
+    paresVendidos: integer("pares_vendidos"),
+    /** Posição de caixa no fechamento (opcional). */
+    saldoConta: numeric("saldo_conta", { precision: 14, scale: 2 }),
+    aReceber: numeric("a_receber", { precision: 14, scale: 2 }),
+    aPagarFornecedores: numeric("a_pagar_fornecedores", { precision: 14, scale: 2 }),
+    /** De onde vieram os números (ex.: "Resumo Financeiro do Mercado Turbo"). */
+    fonte: text("fonte"),
+    obs: text("obs"),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.lojaId, t.mes] })],
+);
+
 // --------------------------------------------------------------- Usuários ---
 
 /** proprietario: dono da empresa, acesso total. admin: gerencia tudo. operador: lança no dia a dia. */
