@@ -15,7 +15,7 @@ import { ErroMl, getMl } from "./conta";
 
 const POR_PAGINA = 50;
 const PAGINAS_POR_LOTE = 4;
-const FRETES_POR_LOTE = 60;
+const FRETES_POR_LOTE = 240;
 
 type PedidoApi = {
   id: number;
@@ -107,7 +107,7 @@ async function preencherFretes(lojaId: string, sellerId: string) {
       }
     }
   };
-  await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+  await Promise.all(Array.from({ length: 8 }, trabalhador));
 }
 
 async function executar(lojaId: string): Promise<ResultadoSync> {

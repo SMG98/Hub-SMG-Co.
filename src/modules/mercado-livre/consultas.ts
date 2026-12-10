@@ -29,16 +29,17 @@ const somas = {
   tarifas: sql<string>`coalesce(sum(${P.tarifa}) filter (where ${valida}),0)`,
   frete: sql<string>`coalesce(sum(${P.frete}) filter (where ${valida}),0)`,
   cancelados: sql<number>`count(*) filter (where not ${valida})::int`,
+  semFrete: sql<number>`count(*) filter (where ${valida} and ${P.frete} is null and ${P.envioId} is not null)::int`,
   valorCancelado: sql<string>`coalesce(sum(${P.total}) filter (where not ${valida}),0)`,
 };
 
-function numeros(r: { pedidos: number; bruto: string; unidades: number; tarifas: string; frete: string; cancelados: number; valorCancelado: string }) {
+function numeros(r: { semFrete: number; pedidos: number; bruto: string; unidades: number; tarifas: string; frete: string; cancelados: number; valorCancelado: string }) {
   const bruto = Number(r.bruto), tarifas = Number(r.tarifas), frete = Number(r.frete);
   return {
     pedidos: r.pedidos, unidades: r.unidades, bruto, tarifas, frete,
     liquido: bruto - tarifas - frete,
     ticket: r.pedidos ? bruto / r.pedidos : 0,
-    cancelados: r.cancelados, valorCancelado: Number(r.valorCancelado),
+    cancelados: r.cancelados, valorCancelado: Number(r.valorCancelado), semFrete: r.semFrete,
   };
 }
 

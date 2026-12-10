@@ -221,7 +221,9 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
           <Indicador i={2} rotulo={`Vendido · ${mesCurto(mes)}`} valor={rMes.bruto} icone={<IconeTendencia tamanho={16} />}
             detalhe={<Variacao atual={rMes.bruto} anterior={rAnt.bruto} rotulo={rotAnt} />} />
           <Indicador i={3} rotulo="Líquido estimado" valor={rMes.liquido} negativo={rMes.liquido < 0} icone={<IconeBalanca tamanho={16} />}
-            detalhe={<>{pct(rMes.liquido)} do vendido, depois de tarifas e frete</>} />
+            detalhe={rMes.semFrete > 0
+              ? <>calculando o frete de {rMes.semFrete.toLocaleString("pt-BR")} pedidos…</>
+              : <>{pct(rMes.liquido)} do vendido, depois de tarifas e frete</>} />
           <Indicador i={4} rotulo="Pedidos no mês" valor={rMes.pedidos} formato="inteiro" icone={<IconeLista tamanho={16} />}
             detalhe={<>{rMes.unidades.toLocaleString("pt-BR")} unidades · <Variacao atual={rMes.pedidos} anterior={rAnt.pedidos} rotulo={rotAnt} /></>} />
           <Indicador i={5} rotulo="Ticket médio" valor={rMes.ticket} icone={<IconeEtiqueta tamanho={16} />}
@@ -233,7 +235,7 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
             <GraficoDiario mes={mes} dias={dias} hoje={hoje} />
           </Cartao>
           <Cartao i={7} titulo="Para onde vai cada venda" sub={`Composição de ${mesCurto(mes)}`} icone={<IconeCaixa tamanho={16} />} className="lg:col-span-2">
-            <Composicao bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} liquido={rMes.liquido} />
+            <Composicao bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} liquido={rMes.liquido} semFrete={rMes.semFrete} />
           </Cartao>
         </div>
 
@@ -256,7 +258,7 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
   );
 }
 
-function Composicao({ bruto, tarifas, frete, liquido }: { bruto: number; tarifas: number; frete: number; liquido: number }) {
+function Composicao({ bruto, tarifas, frete, liquido, semFrete }: { bruto: number; tarifas: number; frete: number; liquido: number; semFrete: number }) {
   if (!bruto) return <p className="text-sm text-nevoa/60">Nenhuma venda neste mês.</p>;
   const partes = [
     { rotulo: "Fica com a loja", valor: liquido, cor: "bg-gradient-to-r from-champanhe-escuro to-champanhe-claro" },
@@ -285,6 +287,12 @@ function Composicao({ bruto, tarifas, frete, liquido }: { bruto: number; tarifas
           </li>
         ))}
       </ul>
+      {semFrete > 0 && (
+        <p className="mt-4 flex items-center gap-2 text-[11px] text-alerta/90">
+          <i className="pulso size-1.5 rounded-full bg-alerta" />
+          Calculando o frete de {semFrete.toLocaleString("pt-BR")} pedido{semFrete === 1 ? "" : "s"}; o líquido ainda vai baixar um pouco.
+        </p>
+      )}
       <p className="mt-4 border-t border-white/[0.06] pt-3 text-[11px] text-nevoa/45">Ainda sem o custo do produto: entra quando o estoque tiver o preço de compra.</p>
     </div>
   );
