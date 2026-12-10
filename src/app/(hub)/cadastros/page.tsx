@@ -95,8 +95,7 @@ async function Conteudo() {
           </ul>
         ) : <p className="text-sm text-nevoa/70">Nenhuma despesa recorrente cadastrada.</p>}
         <p className="mt-4 border-t border-white/[0.06] pt-4 text-xs text-nevoa/50">
-          Vieram do painel antigo pelo que já foi lançado. A Mentoria Max Cazonato é um parcelamento de 10× (começou em ago/26)
-          e ainda está marcada como recorrente; dá para acertar quando a edição de cadastros entrar.
+          Vieram do painel antigo pelo que já foi lançado. O histórico mês a mês fica em Lançamentos › Despesas recorrentes.
         </p>
       </Cartao>
 

@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual, opcoesDeFiltro } from "@/modules/financeiro/consultas";
-import { MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
+import { criarLancamento, MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
+import { dadosParaLancar, hojeBR } from "@/modules/financeiro/recorrencias";
 
 export type EstadoLancamento = {
   erro?: string;
@@ -97,4 +98,36 @@ export async function salvarLancamento(anterior: EstadoLancamento, form: FormDat
     resumo: `${tipo === "entrada" ? "Entrada" : "Saída"} de ${valorBR} salva.`,
     outro: form.get("depois") === "outro",
   };
+}
+
+export type EstadoRecorrente = { erro?: string; ok?: string };
+
+/** Lança o mês de hoje de uma despesa recorrente (vence no futuro = fica "a pagar"). */
+export async function lancarRecorrente(_: EstadoRecorrente, form: FormData): Promise<EstadoRecorrente> {
+  await usuarioAtual();
+  const loja = await lojaAtual();
+  if (!loja) return { erro: "Nenhuma loja cadastrada." };
+  const dados = await dadosParaLancar(loja.id, String(form.get("id") ?? ""));
+  if (!dados) return { erro: "Não achei essa despesa recorrente." };
+  const { r, cad, mes } = dados;
+  if (r.situacaoHoje !== "falta") return { erro: "Este mês já está lançado." };
+
+  const data = r.vencimentoHoje;
+  const descricao = r.tipo === "parcelamento" && r.parcelas
+    ? `${r.descricao} (${(r.parcelaAtual ?? 0) + 1}/${r.parcelas})`
+    : r.descricao;
+  try {
+    await criarLancamento({
+      lojaId: loja.id, tipo: "saida", data, valor: cad.valor, descricao,
+      categoriaId: cad.categoriaId, contaId: cad.contaId, meioId: cad.meioId, fornecedorId: cad.fornecedorId,
+      status: data > hojeBR() ? "pendente" : "pago",
+      recorrenciaId: cad.id, recorrenciaMes: mes,
+    });
+  } catch (e) {
+    if (e instanceof MesFechadoError) return { erro: e.message };
+    console.error(e);
+    return { erro: "Não consegui lançar agora. Tente de novo em alguns segundos." };
+  }
+  refresh();
+  return { ok: `${descricao} lançado.` };
 }

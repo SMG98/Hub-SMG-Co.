@@ -88,13 +88,15 @@ async function main() {
   const recs = new Map<string, string>();
   for (const r of cad.recorrentes_vistos ?? []) {
     const meses = [...r.meses].sort();
-    const [row] = await db.insert(schema.recorrencias).values({
-      lojaId: loja.id, tipo: "recorrente", descricao: r.desc, valor: String(r.valor),
-      categoriaId: cats.get(r.cat), inicio: meses[0], legacyId: r.recId,
-    }).onConflictDoUpdate({
-      target: schema.recorrencias.legacyId,
-      set: { descricao: r.desc, valor: String(r.valor), categoriaId: cats.get(r.cat) },
-    }).returning();
+    const dados = {
+      tipo: r.tipo === "parcelamento" ? "parcelamento" as const : "recorrente" as const,
+      descricao: r.desc, valor: String(r.valor), categoriaId: cats.get(r.cat),
+      contaId: contas.get(r.conta) ?? null, meioId: meios.get(r.meio) ?? null,
+      diaVencimento: r.dia ?? null, inicio: r.inicio ?? meses[0], fim: r.fim ?? null,
+      parcelas: r.parcelas ?? null,
+    };
+    const [row] = await db.insert(schema.recorrencias).values({ lojaId: loja.id, legacyId: r.recId, ...dados })
+      .onConflictDoUpdate({ target: schema.recorrencias.legacyId, set: dados }).returning();
     recs.set(r.recId, row.id);
   }
 
