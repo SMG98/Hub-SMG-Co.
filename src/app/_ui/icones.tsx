@@ -16,6 +16,7 @@ export const IconeInicio = (p: P) => <Base {...p}><path d="M3 10.5 12 3l9 7.5" /
 export const IconeLancamentos = (p: P) => <Base {...p}><path d="M7 4h10" /><path d="M4 9h16" /><path d="M4 14h16" /><path d="M4 19h10" /><path d="m18 17 2 2-2 2" /></Base>;
 export const IconeMeses = (p: P) => <Base {...p}><path d="M3 3v18h18" /><path d="M7 16v-4" /><path d="M11 16V8" /><path d="M15 16v-6" /><path d="M19 16V5" /></Base>;
 export const IconeCadastros = (p: P) => <Base {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Base>;
+export const IconeRelatorio = (p: P) => <Base {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" /><path d="M9 17v-3" /><path d="M12 17v-6" /><path d="M15 17v-2" /></Base>;
 export const IconeEstoque = (p: P) => <Base {...p}><path d="m21 8-9-5-9 5 9 5 9-5Z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></Base>;
 export const IconeVendas = (p: P) => <Base {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></Base>;
 export const IconeFornecedores = (p: P) => <Base {...p}><path d="M10 17h4V5H2v12h3" /><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5" /><path d="M14 17h1" /><circle cx="7.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></Base>;

@@ -806,3 +806,15 @@ select.campo option { background: #0c1a27; }
 @media (prefers-reduced-motion: reduce) {
   .janela[open], .janela::backdrop, .aviso, .seletor-pilula { animation: none; transition: none; }
 }
+
+/* ───────────────────────── Impressão / PDF (Relatórios) ───────────────────────── */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  aside, header.lg\:hidden, footer, .nao-imprimir { display: none !important; }
+  main { padding: 0 !important; }
+  .cartao { break-inside: avoid; box-shadow: none !important; backdrop-filter: none !important; }
+  .entra, .entra-suave, .titulo-revela, .fio-cresce, .barra-sobe, .barra-estica, .traco-desenha, .area-aparece {
+    animation: none !important; opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important;
+  }
+}
