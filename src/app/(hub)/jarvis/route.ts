@@ -11,7 +11,7 @@ import { responderLocal } from "@/modules/jarvis/local";
  */
 export async function POST(req: Request) {
   await usuarioAtual();
-  const corpo = (await req.json().catch(() => null)) as { pergunta?: unknown; historico?: unknown } | null;
+  const corpo = (await req.json().catch(() => null)) as { pergunta?: unknown; historico?: unknown; nome?: unknown } | null;
   const pergunta = typeof corpo?.pergunta === "string" ? corpo.pergunta.trim().slice(0, 1000) : "";
   if (!pergunta) return NextResponse.json({ erro: "Não entendi a pergunta." }, { status: 400 });
 
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     .slice(-8)
     .map((t) => ({ de: t.de, texto: t.texto.slice(0, 2000) }));
 
+  const nome = typeof corpo?.nome === "string" ? corpo.nome.trim().slice(0, 30) : "";
   const loja = await lojaAtual();
   if (!loja) return NextResponse.json({ erro: "Nenhuma loja cadastrada." }, { status: 400 });
 
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     }
   }
   try {
-    return NextResponse.json(await responderLocal(loja, pergunta, historico));
+    return NextResponse.json(await responderLocal(loja, pergunta, historico, nome));
   } catch (e) {
     console.error("[jarvis]", e);
     return NextResponse.json({ erro: "Algo deu errado ao consultar os dados. Tente de novo." }, { status: 500 });

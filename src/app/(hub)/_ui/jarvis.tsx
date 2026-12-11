@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { IconeSeta, IconeX } from "../../_ui/icones";
-import { acompanharVoz, calarVoz, falarTexto, listarVozes, prepararVozNeural, salvarVoz, VOZ_NEURAL, vozSalva, type OpcaoVoz, type Progresso } from "./voz";
+import { acompanharVoz, calarVoz, falarTexto, listarVozes, preGerar, salvarVoz, VOZ_NEURAL, vozSalva, type OpcaoVoz, type Progresso } from "./voz";
 
 /**
  * Jarvis: assessor de voz do HUB.
@@ -63,12 +63,37 @@ function falavel(t: string) {
 const STATUS: Record<Fase, string> = {
   parado: "Microfone desligado",
   aguardando: "Diga “Olá Jarvis”",
-  ouvindo: "Estou ouvindo…",
+  ouvindo: "Pode falar…",
   pensando: "Consultando o painel…",
   falando: "Respondendo",
 };
 
-export function Jarvis() {
+const CHAVE_NOME = "hub-jarvis-nome";
+/** Depois de responder, continua ouvindo por este tempo sem precisar de "Olá Jarvis". */
+const CONVERSA_MS = 15_000;
+/** Silêncio que encerra o pedido (mais rápido que esperar o Chrome fechar a frase). */
+const SILENCIO_MS = 900;
+/** Espera curta após "Olá Jarvis" para ver se o pedido veio junto, antes de cumprimentar. */
+const SAUDAR_APOS_MS = 450;
+
+const saudacoes = (nome: string) => nome
+  ? [`Pois não, ${nome}?`, `Oi, ${nome}! Pode falar.`, `Estou aqui, ${nome}.`, `Diga, ${nome}.`]
+  : ["Pois não?", "Oi! Pode falar.", "Estou aqui.", "Diga."];
+
+const ENCERRAR = /^(obrigad[oa]|valeu|so isso|e so|era isso|tchau|ate mais|ate logo|pode parar|nada nao|nao obrigad)/;
+const PARAR = /^(para|pare|chega|silencio|cala|espera)( |$)/;
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Fala só o começo de respostas longas; o texto completo fica na tela. */
+function trechoFalado(t: string) {
+  if (t.length <= 240) return t;
+  const frases = t.match(/[^.!?]+[.!?]*/g) ?? [t];
+  let r = "";
+  for (const f of frases) { if ((r + f).length > 240 && r) break; r += f; }
+  return `${r.trim()} Os detalhes estão na tela.`;
+}
+
+export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [fase, setFaseEstado] = useState<Fase>("parado");
@@ -83,7 +108,9 @@ export function Jarvis() {
   const [vozes, setVozes] = useState<OpcaoVoz[]>([]);
   const [vozId, setVozId] = useState(VOZ_NEURAL);
   const [progresso, setProgresso] = useState<Progresso | null>(null);
+  const [nome, setNome] = useState(nomeSessao);
   const vozIdRef = useRef(VOZ_NEURAL);
+  const nomeRef = useRef(nomeSessao);
 
   const faseRef = useRef<Fase>("parado");
   const ativoRef = useRef(false);
@@ -91,6 +118,9 @@ export function Jarvis() {
   const recRef = useRef<Reconhecedor | null>(null);
   const conversaRef = useRef<Turno[]>([]);
   const prazoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silencioRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saudarRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saudacaoRef = useRef(0);
   const fimRef = useRef<HTMLDivElement>(null);
 
   const setFase = useCallback((f: Fase) => { faseRef.current = f; setFaseEstado(f); }, []);
@@ -102,6 +132,10 @@ export function Jarvis() {
 
   useEffect(() => { fimRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [conversa, parcial, aberto]);
 
+  const limparTimers = useCallback(() => {
+    for (const r of [prazoRef, silencioRef, saudarRef]) if (r.current) { clearTimeout(r.current); r.current = null; }
+  }, []);
+
   // ------------------------------------------------------------- Ouvir ---
 
   const iniciarEscuta = useCallback(() => {
@@ -110,82 +144,102 @@ export function Jarvis() {
     try { rec.start(); } catch { /* já estava ouvindo */ }
   }, []);
 
-  const pausarEscuta = useCallback(() => {
+  /** Recomeça a escuta do zero (descarta o que foi ouvido enquanto o Jarvis falava). */
+  const reiniciarEscuta = useCallback(() => {
     try { recRef.current?.abort(); } catch { /* nada */ }
   }, []);
 
+  /** Conversa aberta: ouve o próximo pedido sem precisar de "Olá Jarvis". */
+  const abrirConversa = useCallback((ms = CONVERSA_MS) => {
+    if (!ativoRef.current) { setFase("parado"); return; }
+    setFase("ouvindo");
+    setParcial("");
+    if (prazoRef.current) clearTimeout(prazoRef.current);
+    prazoRef.current = setTimeout(() => {
+      if (faseRef.current === "ouvindo") { setFase("aguardando"); setParcial(""); }
+    }, ms);
+  }, [setFase]);
+
   // ------------------------------------------------------------- Falar ---
 
-  const falar = useCallback((frase: string) => {
-    if (!vozRef.current) {
-      setFase(ativoRef.current ? "aguardando" : "parado");
-      return;
-    }
-    // Enquanto fala, não ouve (para não escutar a própria voz).
-    pausarEscuta();
-    setFase("falando");
-    const terminou = () => {
-      if (faseRef.current !== "falando") return;
-      setFase(ativoRef.current ? "aguardando" : "parado");
-      iniciarEscuta();
+  /** Fala e, ao terminar, segue a conversa (ou volta a esperar "Olá Jarvis"). */
+  const falar = useCallback((frase: string, depois: "conversa" | "aguardar" = "conversa") => {
+    const seguir = () => {
+      if (depois === "conversa") abrirConversa();
+      else setFase(ativoRef.current ? "aguardando" : "parado");
+      reiniciarEscuta();
     };
-    falarTexto(falavel(frase), vozIdRef.current, terminou);
-  }, [iniciarEscuta, pausarEscuta, setFase]);
+    if (!vozRef.current) { seguir(); return; }
+    setFase("falando");
+    // A escuta continua ligada: dá para interromper dizendo "Jarvis" ou "para".
+    falarTexto(falavel(frase), vozIdRef.current, () => { if (faseRef.current === "falando") seguir(); });
+  }, [abrirConversa, reiniciarEscuta, setFase]);
 
   const calar = useCallback(() => {
     calarVoz();
-    if (faseRef.current === "falando") {
-      setFase(ativoRef.current ? "aguardando" : "parado");
-      iniciarEscuta();
-    }
-  }, [iniciarEscuta, setFase]);
+    if (faseRef.current === "falando") { abrirConversa(); reiniciarEscuta(); }
+  }, [abrirConversa, reiniciarEscuta]);
+
+  /** Resposta imediata ao "Olá Jarvis": cumprimenta pelo nome (áudio já pronto) e já fica ouvindo. */
+  const saudar = useCallback(() => {
+    setAberto(true);
+    abrirConversa(8000);
+    if (!vozRef.current) return;
+    const lista = saudacoes(nomeRef.current);
+    const frase = lista[saudacaoRef.current++ % lista.length];
+    falarTexto(frase, vozIdRef.current, () => {});
+  }, [abrirConversa]);
 
   // ---------------------------------------------------------- Perguntar ---
 
   const perguntar = useCallback(async (pergunta: string) => {
     pergunta = pergunta.trim();
     if (!pergunta || faseRef.current === "pensando") return;
-    if (prazoRef.current) clearTimeout(prazoRef.current);
+    limparTimers();
+    calarVoz();
     setParcial("");
     setAviso(null);
     const historico = conversaRef.current.filter((t) => !t.erro).map(({ de, texto }) => ({ de, texto }));
     adicionar({ de: "voce", texto: pergunta });
     setAberto(true);
     setFase("pensando");
+    const encerrar = ENCERRAR.test(semAcento(pergunta));
     try {
       const r = await fetch("/jarvis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pergunta, historico }),
+        body: JSON.stringify({ pergunta, historico, nome: nomeRef.current }),
         redirect: "manual",
       });
       // Sessão expirou (30 min sem uso): o servidor manda para o login.
       if (r.type === "opaqueredirect" || r.status === 401 || r.redirected) {
         adicionar({ de: "jarvis", texto: "Sua sessão expirou. Vou levar você para o login.", erro: true });
         ativoRef.current = false;
-        pausarEscuta();
+        reiniciarEscuta();
         setTimeout(() => router.replace("/login"), 1800);
         return;
       }
       const d = (await r.json().catch(() => ({}))) as { resposta?: string; abrir?: string; erro?: string };
       if (!r.ok || !d.resposta) {
         adicionar({ de: "jarvis", texto: d.erro ?? "Não consegui responder agora.", erro: true });
-        setFase(ativoRef.current ? "aguardando" : "parado");
-        iniciarEscuta();
+        abrirConversa();
+        reiniciarEscuta();
         return;
       }
       adicionar({ de: "jarvis", texto: d.resposta });
       if (d.abrir) router.push(d.abrir);
-      falar(d.resposta);
+      falar(trechoFalado(d.resposta), encerrar ? "aguardar" : "conversa");
     } catch {
       adicionar({ de: "jarvis", texto: "Sem conexão com o HUB. Confira se ele está rodando.", erro: true });
-      setFase(ativoRef.current ? "aguardando" : "parado");
-      iniciarEscuta();
+      abrirConversa();
+      reiniciarEscuta();
     }
-  }, [adicionar, falar, iniciarEscuta, pausarEscuta, router, setFase]);
+  }, [abrirConversa, adicionar, falar, limparTimers, reiniciarEscuta, router, setFase]);
 
   const perguntarRef = useRef(perguntar);
-  useEffect(() => { perguntarRef.current = perguntar; }, [perguntar]);
+  const saudarRef2 = useRef(saudar);
+  const calarRef = useRef(calar);
+  useEffect(() => { perguntarRef.current = perguntar; saudarRef2.current = saudar; calarRef.current = calar; }, [perguntar, saudar, calar]);
 
   // ------------------------------------------------- Reconhecimento de voz ---
 
@@ -196,17 +250,21 @@ export function Jarvis() {
     if (podeFalar) window.speechSynthesis.getVoices(); // carrega a lista de vozes
     const vozSalvaLigada = localStorage.getItem(CHAVE_VOZ) !== "0";
     vozRef.current = vozSalvaLigada;
+    const nomeSalvo = localStorage.getItem(CHAVE_NOME);
+    if (nomeSalvo !== null) nomeRef.current = nomeSalvo;
     // O que o navegador suporta só se sabe aqui (no servidor não existe window).
     const escolhida = vozSalva();
     vozIdRef.current = escolhida;
     acompanharVoz(setProgresso);
-    if (escolhida === VOZ_NEURAL) prepararVozNeural();
+    // Voz carregada já na abertura da página e cumprimentos gerados antes: a resposta ao "Olá Jarvis" sai na hora.
+    if (escolhida === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
     const atualizarVozes = () => setVozes(listarVozes());
     if (podeFalar) window.speechSynthesis.addEventListener("voiceschanged", atualizarVozes);
     queueMicrotask(() => {
       setSuporte({ ouvir: Boolean(Classe), falar: podeFalar });
       setVoz(vozSalvaLigada);
       setVozId(escolhida);
+      setNome(nomeRef.current);
       atualizarVozes();
     });
     if (!Classe) return;
@@ -217,36 +275,67 @@ export function Jarvis() {
     rec.interimResults = true;
     recRef.current = rec;
 
-    const esperarPedido = () => {
-      setFase("ouvindo");
-      setAberto(true);
-      setParcial("");
-      if (prazoRef.current) clearTimeout(prazoRef.current);
-      // Sem pedido em 8 segundos, volta a esperar "Olá Jarvis".
-      prazoRef.current = setTimeout(() => {
-        if (faseRef.current === "ouvindo") { setFase("aguardando"); setParcial(""); }
-      }, 8000);
+    /** Pedido completo: envia (no fim da frase ou após um silêncio curto). */
+    const enviarPedido = (pedido: string) => {
+      if (silencioRef.current) clearTimeout(silencioRef.current);
+      silencioRef.current = null;
+      const p = pedido.trim();
+      if (!p || faseRef.current !== "ouvindo") return;
+      // Eco do próprio cumprimento: ignora.
+      const n = semAcento(p);
+      if (saudacoes(nomeRef.current).some((s) => semAcento(s).includes(n))) return;
+      void perguntarRef.current(p);
     };
 
     rec.onresult = (e) => {
       const f = faseRef.current;
-      if (f === "pensando" || f === "falando") return;
+      if (f === "pensando") return;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
         const frase = res[0].transcript.trim();
         if (!frase) continue;
-        if (faseRef.current === "ouvindo") {
-          if (!res.isFinal) { setParcial(frase); continue; }
-          const pedido = lerDespertar(frase) ?? frase;
-          if (pedido) void perguntarRef.current(pedido);
+        const desp = lerDespertar(frase);
+
+        // Falando: só para se ouvir "Jarvis" ou "para" (o resto é a própria voz saindo da caixa de som).
+        if (f === "falando") {
+          if (desp !== null || PARAR.test(semAcento(frase))) {
+            calarRef.current();
+            if (desp) setParcial(desp);
+          }
           continue;
         }
+
+        if (f === "ouvindo") {
+          const pedido = desp ?? frase;
+          if (!pedido) continue;
+          if (saudarRef.current) { clearTimeout(saudarRef.current); saudarRef.current = null; }
+          if (prazoRef.current) { clearTimeout(prazoRef.current); prazoRef.current = null; }
+          setParcial(pedido);
+          if (res.isFinal) { enviarPedido(pedido); continue; }
+          if (silencioRef.current) clearTimeout(silencioRef.current);
+          silencioRef.current = setTimeout(() => enviarPedido(pedido), SILENCIO_MS);
+          continue;
+        }
+
         // Aguardando: só reage quando ouve "Olá Jarvis".
-        const pedido = lerDespertar(frase);
-        if (pedido === null) continue;
-        if (!res.isFinal) { esperarPedido(); setParcial(pedido); continue; }
-        if (pedido) void perguntarRef.current(pedido);
-        else esperarPedido();
+        if (desp === null) continue;
+        setAberto(true);
+        if (desp) {
+          // O pedido veio junto ("Olá Jarvis, qual o lucro?"): sem cumprimento, vai direto.
+          abrirConversa(8000);
+          setParcial(desp);
+          if (res.isFinal) enviarPedido(desp);
+          else silencioRef.current = setTimeout(() => enviarPedido(desp), SILENCIO_MS);
+          continue;
+        }
+        // Só "Olá Jarvis": cumprimenta pelo nome se nada mais vier logo em seguida.
+        abrirConversa(8000);
+        if (!saudarRef.current) {
+          saudarRef.current = setTimeout(() => {
+            saudarRef.current = null;
+            if (faseRef.current === "ouvindo") saudarRef2.current();
+          }, res.isFinal ? 0 : SAUDAR_APOS_MS);
+        }
       }
     };
     rec.onerror = (e) => {
@@ -259,9 +348,7 @@ export function Jarvis() {
     };
     // O Chrome encerra a escuta de tempos em tempos; enquanto estiver ligado, recomeça sozinho.
     rec.onend = () => {
-      if (ativoRef.current && faseRef.current !== "falando" && faseRef.current !== "pensando") {
-        setTimeout(() => { try { rec.start(); } catch { /* já ouvindo */ } }, 250);
-      }
+      if (ativoRef.current) setTimeout(() => { try { rec.start(); } catch { /* já ouvindo */ } }, 120);
     };
 
     if (localStorage.getItem(CHAVE_ATIVO) === "1") {
@@ -277,16 +364,17 @@ export function Jarvis() {
       calarVoz();
       acompanharVoz(null);
       if (podeFalar) window.speechSynthesis.removeEventListener("voiceschanged", atualizarVozes);
-      if (prazoRef.current) clearTimeout(prazoRef.current);
+      for (const r of [prazoRef, silencioRef, saudarRef]) if (r.current) clearTimeout(r.current);
     };
-  }, [setFase]);
+  }, [abrirConversa, setFase]);
 
   function alternarMicrofone() {
     setAviso(null);
     if (ativoRef.current) {
       ativoRef.current = false;
       localStorage.setItem(CHAVE_ATIVO, "0");
-      pausarEscuta();
+      limparTimers();
+      try { recRef.current?.abort(); } catch { /* nada */ }
       setParcial("");
       if (faseRef.current === "aguardando" || faseRef.current === "ouvindo") setFase("parado");
     } else {
@@ -308,12 +396,20 @@ export function Jarvis() {
     setVozId(id);
     vozIdRef.current = id;
     salvarVoz(id);
-    if (id === VOZ_NEURAL) prepararVozNeural();
+    if (id === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
+  }
+
+  function trocarNome(n: string) {
+    const limpo = n.slice(0, 30);
+    setNome(limpo);
+    nomeRef.current = limpo.trim();
+    localStorage.setItem(CHAVE_NOME, limpo.trim());
   }
 
   function testarVoz() {
     if (faseRef.current === "pensando") return;
-    falar("Olá! Eu sou o Jarvis, seu assessor. Pergunte o que quiser sobre os números da loja.");
+    const n = nomeRef.current;
+    falar(`Olá${n ? `, ${n}` : ""}! Eu sou o Jarvis. É só me chamar que eu respondo na hora.`, "aguardar");
   }
 
   function enviar(e: FormEvent) {
@@ -364,6 +460,11 @@ export function Jarvis() {
 
           {ajustes && (
             <div className="space-y-3 border-b border-white/[0.06] bg-white/[0.02] px-5 py-4">
+              <label className="block">
+                <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Como devo te chamar?</span>
+                <input value={nome} onChange={(e) => trocarNome(e.target.value)} onBlur={() => { if (vozIdRef.current === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current)); }}
+                  placeholder="Seu nome" className="campo h-10 w-full px-3 text-sm" maxLength={30} />
+              </label>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Voz do Jarvis</p>
               <div className="max-h-48 space-y-1 overflow-y-auto">
                 {vozes.map((v) => (

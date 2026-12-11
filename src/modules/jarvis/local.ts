@@ -160,14 +160,15 @@ const NAO_ENTENDI = `Não entendi bem esse pedido. Tente assim: "${EXEMPLOS[1]}"
 
 // -------------------------------------------------------------- Principal ---
 
-export async function responderLocal(loja: Loja, pergunta: string, historico: Turno[] = []): Promise<Resposta> {
+export async function responderLocal(loja: Loja, pergunta: string, historico: Turno[] = [], nome = ""): Promise<Resposta> {
+  const vc = nome ? `, ${nome}` : "";
   const t = normal(pergunta);
   const hoje = hojeBR();
   const mesHoje = hoje.slice(0, 7);
   if (!t) return { resposta: NAO_ENTENDI };
-  if (/^(obrigad|valeu|show|perfeito|otimo|beleza|tchau|ate mais)/.test(t)) return { resposta: "Por nada! Estou aqui quando precisar." };
+  if (/^(obrigad|valeu|show|perfeito|otimo|beleza|tchau|ate mais)/.test(t)) return { resposta: `Por nada${vc}! É só chamar.` };
   if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai|tudo bem)( |$)/.test(t) && t.split(" ").length <= 4)
-    return { resposta: `Olá! Em que posso ajudar? ${AJUDA}` };
+    return { resposta: `Olá${vc}! Em que posso ajudar?` };
 
   const [op, meses] = await Promise.all([opcoesDeFiltro(loja.id), mesesComDados(loja.id)]);
   let periodo = lerPeriodo(t, hoje);
