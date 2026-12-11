@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# voz neural do Jarvis (copiada do node_modules no npm install)
+/public/voz/

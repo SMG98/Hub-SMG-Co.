@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { IconeSeta, IconeX } from "../../_ui/icones";
+import { acompanharVoz, calarVoz, falarTexto, listarVozes, prepararVozNeural, salvarVoz, VOZ_NEURAL, vozSalva, type OpcaoVoz, type Progresso } from "./voz";
 
 /**
  * Jarvis: assessor de voz do HUB.
@@ -59,11 +60,6 @@ function falavel(t: string) {
       `${inteiro} reais${cent && cent !== "00" ? ` e ${Number(cent)} centavos` : ""}`);
 }
 
-function escolherVoz() {
-  const vozes = window.speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("pt-br"));
-  return vozes.find((v) => /felipe/i.test(v.name)) ?? vozes.find((v) => /google/i.test(v.name)) ?? vozes[0] ?? null;
-}
-
 const STATUS: Record<Fase, string> = {
   parado: "Microfone desligado",
   aguardando: "Diga “Olá Jarvis”",
@@ -82,6 +78,12 @@ export function Jarvis() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [suporte, setSuporte] = useState({ ouvir: true, falar: true });
   const [voz, setVoz] = useState(true);
+
+  const [ajustes, setAjustes] = useState(false);
+  const [vozes, setVozes] = useState<OpcaoVoz[]>([]);
+  const [vozId, setVozId] = useState(VOZ_NEURAL);
+  const [progresso, setProgresso] = useState<Progresso | null>(null);
+  const vozIdRef = useRef(VOZ_NEURAL);
 
   const faseRef = useRef<Fase>("parado");
   const ativoRef = useRef(false);
@@ -115,17 +117,10 @@ export function Jarvis() {
   // ------------------------------------------------------------- Falar ---
 
   const falar = useCallback((frase: string) => {
-    if (!vozRef.current || !("speechSynthesis" in window)) {
+    if (!vozRef.current) {
       setFase(ativoRef.current ? "aguardando" : "parado");
       return;
     }
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(falavel(frase));
-    u.lang = "pt-BR";
-    u.rate = 1.04;
-    const v = escolherVoz();
-    if (v) u.voice = v;
     // Enquanto fala, não ouve (para não escutar a própria voz).
     pausarEscuta();
     setFase("falando");
@@ -134,13 +129,11 @@ export function Jarvis() {
       setFase(ativoRef.current ? "aguardando" : "parado");
       iniciarEscuta();
     };
-    u.onend = terminou;
-    u.onerror = terminou;
-    synth.speak(u);
+    falarTexto(falavel(frase), vozIdRef.current, terminou);
   }, [iniciarEscuta, pausarEscuta, setFase]);
 
   const calar = useCallback(() => {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    calarVoz();
     if (faseRef.current === "falando") {
       setFase(ativoRef.current ? "aguardando" : "parado");
       iniciarEscuta();
@@ -201,12 +194,20 @@ export function Jarvis() {
     const Classe = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     const podeFalar = "speechSynthesis" in window;
     if (podeFalar) window.speechSynthesis.getVoices(); // carrega a lista de vozes
-    const vozSalva = localStorage.getItem(CHAVE_VOZ) !== "0";
-    vozRef.current = vozSalva;
+    const vozSalvaLigada = localStorage.getItem(CHAVE_VOZ) !== "0";
+    vozRef.current = vozSalvaLigada;
     // O que o navegador suporta só se sabe aqui (no servidor não existe window).
+    const escolhida = vozSalva();
+    vozIdRef.current = escolhida;
+    acompanharVoz(setProgresso);
+    if (escolhida === VOZ_NEURAL) prepararVozNeural();
+    const atualizarVozes = () => setVozes(listarVozes());
+    if (podeFalar) window.speechSynthesis.addEventListener("voiceschanged", atualizarVozes);
     queueMicrotask(() => {
       setSuporte({ ouvir: Boolean(Classe), falar: podeFalar });
-      setVoz(vozSalva);
+      setVoz(vozSalvaLigada);
+      setVozId(escolhida);
+      atualizarVozes();
     });
     if (!Classe) return;
 
@@ -273,7 +274,9 @@ export function Jarvis() {
       ativoRef.current = false;
       rec.onend = null;
       try { rec.abort(); } catch { /* nada */ }
-      if (podeFalar) window.speechSynthesis.cancel();
+      calarVoz();
+      acompanharVoz(null);
+      if (podeFalar) window.speechSynthesis.removeEventListener("voiceschanged", atualizarVozes);
       if (prazoRef.current) clearTimeout(prazoRef.current);
     };
   }, [setFase]);
@@ -299,6 +302,18 @@ export function Jarvis() {
     setVoz(vozRef.current);
     localStorage.setItem(CHAVE_VOZ, vozRef.current ? "1" : "0");
     if (!vozRef.current) calar();
+  }
+
+  function escolherVoz(id: string) {
+    setVozId(id);
+    vozIdRef.current = id;
+    salvarVoz(id);
+    if (id === VOZ_NEURAL) prepararVozNeural();
+  }
+
+  function testarVoz() {
+    if (faseRef.current === "pensando") return;
+    falar("Olá! Eu sou o Jarvis, seu assessor. Pergunte o que quiser sobre os números da loja.");
   }
 
   function enviar(e: FormEvent) {
@@ -327,8 +342,14 @@ export function Jarvis() {
             <Orbe fase={fase} tamanho={34} />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="font-display text-xl text-creme">Jarvis</p>
-              <p className="truncate text-[11px] tracking-wide text-nevoa/60" aria-live="polite">{STATUS[fase]}</p>
+              <p className="truncate text-[11px] tracking-wide text-nevoa/60" aria-live="polite">
+                {fase === "falando" && progresso?.fase === "baixando" ? `Preparando a voz… ${progresso.pct ?? 0}%` : STATUS[fase]}
+              </p>
             </div>
+            <button type="button" onClick={() => setAjustes((a) => !a)} title="Escolher a voz" aria-pressed={ajustes}
+              className={`flex size-8 items-center justify-center rounded-lg transition hover:bg-white/[0.06] hover:text-champanhe ${ajustes ? "text-champanhe" : "text-nevoa/60"}`}>
+              <IconeAjustes />
+            </button>
             {suporte.falar && (
               <button type="button" onClick={alternarVoz} title={voz ? "Desligar a voz" : "Ligar a voz"}
                 className="flex size-8 items-center justify-center rounded-lg text-nevoa/60 transition hover:bg-white/[0.06] hover:text-champanhe">
@@ -340,6 +361,32 @@ export function Jarvis() {
               <IconeX tamanho={16} />
             </button>
           </header>
+
+          {ajustes && (
+            <div className="space-y-3 border-b border-white/[0.06] bg-white/[0.02] px-5 py-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Voz do Jarvis</p>
+              <div className="max-h-48 space-y-1 overflow-y-auto">
+                {vozes.map((v) => (
+                  <label key={v.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition ${vozId === v.id ? "border-champanhe/40 bg-champanhe/[0.07]" : "border-transparent hover:bg-white/[0.04]"}`}>
+                    <input type="radio" name="voz" className="accent-[#d8bd8a]" checked={vozId === v.id} onChange={() => escolherVoz(v.id)} />
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-sm text-creme">{v.nome}</span>
+                      <span className="block text-[11px] text-nevoa/50">{v.detalhe}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {vozId === VOZ_NEURAL && progresso?.fase === "baixando" && (
+                <p className="text-[11px] text-champanhe">Baixando a voz pela primeira vez… {progresso.pct ?? 0}%</p>
+              )}
+              {vozId === VOZ_NEURAL && progresso?.fase === "erro" && (
+                <p className="text-[11px] text-alerta">Não consegui baixar a voz neural agora (confira a internet). Enquanto isso, uso a voz do sistema.</p>
+              )}
+              <button type="button" onClick={testarVoz} disabled={fase === "pensando"} className="btn-contorno w-full justify-center text-sm">
+                {fase === "falando" ? "Falando…" : "Testar a voz"}
+              </button>
+            </div>
+          )}
 
           <>
               <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -430,6 +477,15 @@ function IconeMicrofone({ desligado }: { desligado?: boolean }) {
       <rect x="9" y="2.5" width="6" height="12" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v3.5" />
       {desligado && <path d="m3 3 18 18" />}
+    </svg>
+  );
+}
+
+function IconeAjustes() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+      <path d="M4 7h10" /><path d="M18 7h2" /><circle cx="16" cy="7" r="2" />
+      <path d="M4 17h4" /><path d="M12 17h8" /><circle cx="10" cy="17" r="2" />
     </svg>
   );
 }
