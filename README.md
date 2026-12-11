@@ -106,6 +106,9 @@ Botão dourado no canto de todas as telas. Com o microfone ligado, diga **"Olá 
 - **Só consulta**: não cria, edita nem apaga nada.
 - Ouve pelo reconhecimento de voz do Google Chrome (pt-BR), só com a aba do HUB aberta. Ouvir não conta como uso:
   o login continua expirando após 30 min parado.
+- **Voz**: por padrão, a voz neural "Faber" (Piper, pt-BR), gerada no próprio navegador, grátis. Na primeira vez o
+  navegador baixa o modelo (~60 MB, do Hugging Face) e guarda; os arquivos WASM ficam em `public/voz/` (copiados do
+  node_modules no `npm install`, `scripts/copiar-voz.mjs`). Dá para trocar pelas vozes do Chrome no botão de ajustes do Jarvis.
 - **Opcional (pago)**: com `ANTHROPIC_API_KEY=` no `.env`, passa a usar o Claude para perguntas livres
   (`src/modules/jarvis/assistente.ts`, modelo trocável com `JARVIS_MODELO=`); se ele falhar, volta para o modo local.
 
