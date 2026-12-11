@@ -52,6 +52,19 @@ function carregarNeural(): Promise<Sessao> {
   return sessao;
 }
 
+/** Áudios já gerados (saudações), para tocar na hora, sem esperar a voz ser gerada. */
+const prontos = new Map<string, Blob>();
+
+/** Gera antes as frases curtas que o Jarvis usa toda hora (ex.: "Pois não, Stevam?"). */
+export function preGerar(textos: string[]) {
+  void (async () => {
+    try {
+      const s = await carregarNeural();
+      for (const t of textos) if (!prontos.has(t)) prontos.set(t, await s.predict(t));
+    } catch { /* sem voz neural: usa a do sistema */ }
+  })();
+}
+
 /** Já deixa a voz neural pronta (baixa o modelo, se preciso) sem falar nada. */
 export function prepararVozNeural() {
   void carregarNeural().catch(() => {});
@@ -62,7 +75,8 @@ function frases(texto: string) {
   const partes = texto.match(/[^.!?…]+[.!?…]*/g)?.map((p) => p.trim()).filter(Boolean) ?? [texto];
   const r: string[] = [];
   for (const p of partes) {
-    if (r.length && (r.at(-1)!.length < 40 || p.length < 12)) r[r.length - 1] += ` ${p}`;
+    // A primeira frase vai sozinha (começa a falar mais rápido); as seguintes se juntam se forem curtas.
+    if (r.length > 1 && (r.at(-1)!.length < 40 || p.length < 12)) r[r.length - 1] += ` ${p}`;
     else r.push(p);
   }
   return r;
@@ -108,11 +122,27 @@ export function falarTexto(texto: string, vozId: string, fim: () => void) {
   }
 
   let cancelado = false;
-  let audio: HTMLAudioElement | null = null;
+  let audio = null as HTMLAudioElement | null;
   cancelarAtual = () => { cancelado = true; audio?.pause(); acabar(); };
+
+  const tocar = (wav: Blob) => new Promise<void>((ok) => {
+    const url = URL.createObjectURL(wav);
+    audio = new Audio(url);
+    const fimAudio = () => { URL.revokeObjectURL(url); ok(); };
+    audio.onended = fimAudio;
+    audio.onerror = fimAudio;
+    audio.onpause = fimAudio;
+    audio.play().catch(fimAudio);
+  });
 
   void (async () => {
     try {
+      const pronto = prontos.get(texto);
+      if (pronto) {
+        await tocar(pronto);
+        if (!cancelado) acabar();
+        return;
+      }
       const s = await carregarNeural();
       const partes = frases(texto);
       let proxima = s.predict(partes[0]);
@@ -121,15 +151,7 @@ export function falarTexto(texto: string, vozId: string, fim: () => void) {
         if (cancelado) return;
         // Gera a próxima frase enquanto esta toca.
         if (i + 1 < partes.length) proxima = s.predict(partes[i + 1]);
-        const url = URL.createObjectURL(wav);
-        audio = new Audio(url);
-        await new Promise<void>((ok) => {
-          audio!.onended = () => ok();
-          audio!.onerror = () => ok();
-          audio!.onpause = () => ok();
-          audio!.play().catch(() => ok());
-        });
-        URL.revokeObjectURL(url);
+        await tocar(wav);
         if (cancelado) return;
       }
       acabar();

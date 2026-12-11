@@ -55,6 +55,12 @@ async function MenuUsuario({ compacto = false }: { compacto?: boolean }) {
   );
 }
 
+/** Jarvis já sabendo o primeiro nome de quem está logado (para cumprimentar). */
+async function JarvisDoUsuario() {
+  const usuario = await usuarioAtual();
+  return <Jarvis nome={usuario.nome.split(" ")[0] ?? ""} />;
+}
+
 const EM_BREVE = [
   { rotulo: "Estoque", Icone: IconeEstoque },
   { rotulo: "Vendas", Icone: IconeVendas },
@@ -130,7 +136,9 @@ export default function HubLayout({ children }: LayoutProps<"/">) {
       </div>
 
       {/* Assessor de voz, presente em todas as telas */}
-      <Jarvis />
+      <Suspense fallback={null}>
+        <JarvisDoUsuario />
+      </Suspense>
     </div>
   );
 }
