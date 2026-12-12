@@ -861,20 +861,29 @@ button:hover > .jarvis-orbe { transform: scale(1.07); }
 @keyframes jarvis-barra { 0%, 100% { height: 22%; } 50% { height: 100%; } }
 @keyframes jarvis-brilha { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 
-.jarvis-painel { animation: jarvis-abre 0.45s var(--ease-mola) both; transform-origin: bottom right; }
-@keyframes jarvis-abre { from { opacity: 0; transform: translateY(16px) scale(0.94); filter: blur(6px); } }
+.jarvis-painel { animation: jarvis-abre 0.5s var(--ease-saida) both; transform-origin: right center; }
+@keyframes jarvis-abre { from { opacity: 0; transform: translateX(28px) scale(0.98); filter: blur(8px); } }
+.jarvis-cartao {
+  border-radius: 1rem; padding: 0.85rem 1rem;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  animation: entra-suave 0.5s var(--ease-saida) both;
+  transition: border-color 0.25s, transform 0.25s var(--ease-saida), box-shadow 0.25s;
+}
+.jarvis-cartao:hover { border-color: rgba(216, 189, 138, 0.35); transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(216, 189, 138, 0.45); }
+.jarvis-resposta { animation: entra-suave 0.45s var(--ease-saida) both; }
 .jarvis-bolha {
   width: fit-content; max-width: 100%; border-radius: 1rem; padding: 0.6rem 0.9rem;
   font-size: 0.875rem; line-height: 1.5; white-space: pre-line;
   animation: entra-suave 0.4s var(--ease-saida) both;
 }
-.jarvis-bolha.ml-8 { margin-left: auto; }
+.jarvis-bolha.ml-8, .jarvis-bolha.ml-10 { margin-left: auto; }
 .jarvis-ponto { width: 6px; height: 6px; border-radius: 9999px; background: var(--color-champanhe); animation: jarvis-ponto 1s ease-in-out infinite; }
 @keyframes jarvis-ponto { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
 .jarvis-dica { animation: entra-suave 0.5s var(--ease-saida) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .jarvis-orbe *, .jarvis-painel, .jarvis-bolha { animation: none !important; }
+  .jarvis-orbe *, .jarvis-painel, .jarvis-bolha, .jarvis-cartao, .jarvis-resposta { animation: none !important; }
 }
 
 /* ───────────────────────── Impressão / PDF (Relatórios) ───────────────────────── */

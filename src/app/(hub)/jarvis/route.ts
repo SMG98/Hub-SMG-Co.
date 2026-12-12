@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual } from "@/modules/financeiro/consultas";
 import { perguntar, type Turno } from "@/modules/jarvis/assistente";
-import { responderLocal } from "@/modules/jarvis/local";
+import { BRIEFING, briefing, normal, responderLocal } from "@/modules/jarvis/local";
 
 /**
  * Uma pergunta ao Jarvis. Só consulta dados; nada é gravado.
@@ -11,7 +11,16 @@ import { responderLocal } from "@/modules/jarvis/local";
  */
 export async function POST(req: Request) {
   await usuarioAtual();
-  const corpo = (await req.json().catch(() => null)) as { pergunta?: unknown; historico?: unknown; nome?: unknown } | null;
+  const corpo = (await req.json().catch(() => null)) as { pergunta?: unknown; historico?: unknown; nome?: unknown; briefing?: unknown } | null;
+  const nome = typeof corpo?.nome === "string" ? corpo.nome.trim().slice(0, 30) : "";
+
+  // Briefing do dia (ao abrir o assessor ou "Bom dia, Jarvis"): sempre local, sem custo.
+  if (corpo?.briefing === true) {
+    const loja = await lojaAtual();
+    if (!loja) return NextResponse.json({ erro: "Nenhuma loja cadastrada." }, { status: 400 });
+    return NextResponse.json(await briefing(loja, nome));
+  }
+
   const pergunta = typeof corpo?.pergunta === "string" ? corpo.pergunta.trim().slice(0, 1000) : "";
   if (!pergunta) return NextResponse.json({ erro: "Não entendi a pergunta." }, { status: 400 });
 
@@ -20,12 +29,11 @@ export async function POST(req: Request) {
     .slice(-8)
     .map((t) => ({ de: t.de, texto: t.texto.slice(0, 2000) }));
 
-  const nome = typeof corpo?.nome === "string" ? corpo.nome.trim().slice(0, 30) : "";
   const loja = await lojaAtual();
   if (!loja) return NextResponse.json({ erro: "Nenhuma loja cadastrada." }, { status: 400 });
 
   const chave = process.env.ANTHROPIC_API_KEY?.trim();
-  if (chave) {
+  if (chave && !BRIEFING.test(normal(pergunta))) {
     try {
       return NextResponse.json(await perguntar(chave, loja, pergunta, historico));
     } catch (e) {

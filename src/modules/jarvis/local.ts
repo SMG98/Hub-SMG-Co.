@@ -13,7 +13,9 @@ import * as ml from "@/modules/mercado-livre/consultas";
  * Roda dentro do HUB, sem internet paga e sem custo por pergunta. Só consulta dados.
  */
 
-export type Resposta = { resposta: string; abrir?: string };
+/** Número em destaque mostrado em cartão na tela do assessor. */
+export type Cartao = { rotulo: string; valor: string; detalhe?: string; tom?: "pos" | "neg" | "alerta" };
+export type Resposta = { resposta: string; abrir?: string; cartoes?: Cartao[] };
 type Turno = { de: "voce" | "jarvis"; texto: string };
 type Loja = { id: string; nome: string };
 
@@ -167,7 +169,8 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
   const mesHoje = hoje.slice(0, 7);
   if (!t) return { resposta: NAO_ENTENDI };
   if (/^(obrigad|valeu|show|perfeito|otimo|beleza|tchau|ate mais)/.test(t)) return { resposta: `Por nada${vc}! É só chamar.` };
-  if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai|tudo bem)( |$)/.test(t) && t.split(" ").length <= 4)
+  if (BRIEFING.test(t)) return briefing(loja, nome);
+  if (/^(oi|ola|e ai|tudo bem)( |$)/.test(t) && t.split(" ").length <= 4)
     return { resposta: `Olá${vc}! Em que posso ajudar?` };
 
   const [op, meses] = await Promise.all([opcoesDeFiltro(loja.id), mesesComDados(loja.id)]);
@@ -229,6 +232,10 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
         return {
           resposta: `O lucro real de ${nm} foi de ${brl(real.lucroReal)}, sobre ${brl(real.aprovadas)} em vendas aprovadas, uma margem de ${pct(margem)}. Antes do pró-labore, o lucro líquido foi de ${brl(real.lucroLiquido)}.${avisoMes}`,
           abrir: ver(comMes("/relatorios", mes)),
+          cartoes: [
+            { rotulo: `Lucro real · ${curto(mes)}`, valor: brl(real.lucroReal), detalhe: `Margem de ${pct(margem)}`, tom: real.lucroReal >= 0 ? "pos" : "neg" },
+            { rotulo: "Vendas aprovadas", valor: brl(real.aprovadas) },
+          ],
         };
       }
       const tot = await totais(loja.id, mes);
@@ -236,6 +243,7 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
       return {
         resposta: `${cap(nm)} ainda não foi fechado com o resultado real. Pelo caixa, entraram ${brl(tot.faturamento)} em vendas e saíram ${brl(tot.saidasPagas)}, um resultado de ${brl(tot.resultado)}.${avisoMes}`,
         abrir: ver(comMes("/relatorios", mes)),
+        cartoes: cartoesCaixa(mes, tot),
       };
     }
 
@@ -250,7 +258,10 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
       let r = `${cap(noMes)} entraram ${brl(tot.faturamento)} em vendas no caixa${ant ? variacao(tot.faturamento, ant.faturamento) : ""}.`;
       if (real) r += ` No fechamento real, as vendas aprovadas foram ${brl(real.aprovadas)}.`;
       if (vml?.pedidos) r += ` No Mercado Livre foram ${vml.pedidos} pedidos, somando ${brl(vml.bruto)}.`;
-      return { resposta: r + avisoMes, abrir: ver(comMes("/relatorios", mes)) };
+      const cartoes: Cartao[] = [{ rotulo: `Vendas · ${curto(mes)}`, valor: brl(tot.faturamento), detalhe: ant?.faturamento ? variacaoCurta(tot.faturamento, ant.faturamento) : undefined }];
+      if (real) cartoes.push({ rotulo: "Vendas aprovadas", valor: brl(real.aprovadas) });
+      if (vml?.pedidos) cartoes.push({ rotulo: "Mercado Livre", valor: brl(vml.bruto), detalhe: `${vml.pedidos} pedidos` });
+      return { resposta: r + avisoMes, abrir: ver(comMes("/relatorios", mes)), cartoes };
     }
 
     case "gastos": {
@@ -272,6 +283,10 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
       return {
         resposta: `${cap(noMes)} saíram ${brl(tot.saidasPagas)}. Os maiores gastos foram ${lista(top)}.${tot.aPagar ? ` Ainda há ${brl(tot.aPagar)} a pagar.` : ""}${avisoMes}`,
         abrir: ver(comMes("/lancamentos?tipo=saida", mes)),
+        cartoes: [
+          { rotulo: `Saídas · ${curto(mes)}`, valor: brl(tot.saidasPagas) },
+          ...cats.slice(0, 3).map((c) => ({ rotulo: c.nome, valor: brl(c.total), detalhe: pct((c.total / tot.saidasPagas) * 100) })),
+        ],
       };
     }
 
@@ -306,7 +321,13 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
         ? ` Neste mês ainda faltam ${faltam.length}: ${lista(faltam.map((f) => `${f.descricao.split("|")[0].trim()}, ${brl(f.valor)}, vence dia ${Number(f.vencimentoHoje.slice(8))}`))}.`
         : " Todas as deste mês já foram lançadas.";
       if (atrasadas.length) r += ` Atenção: ${lista(atrasadas.map((a) => a.descricao.split("|")[0].trim()))} ${atrasadas.length === 1 ? "tem" : "têm"} mês anterior sem lançamento.`;
-      return { resposta: r, abrir: ver("/lancamentos?aba=recorrentes") };
+      return {
+        resposta: r, abrir: ver("/lancamentos?aba=recorrentes"),
+        cartoes: [
+          { rotulo: "Contas fixas por mês", valor: brl(recs.custoMensal), detalhe: `${recs.qtdAtivas} ativas` },
+          { rotulo: "Faltam neste mês", valor: String(faltam.length), detalhe: faltam.length ? brl(faltam.reduce((s, f) => s + f.valor, 0)) : "Tudo em dia", tom: faltam.length ? "alerta" : "pos" },
+        ],
+      };
     }
 
     case "pendentes": {
@@ -381,7 +402,9 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
       let r = `${cap(noMes)} entraram ${brl(tot.faturamento)} em vendas e saíram ${brl(tot.saidasPagas)}, resultado de caixa de ${brl(tot.resultado)}.`;
       if (real) r += ` O lucro real do mês foi ${brl(real.lucroReal)}.`;
       if (tot.aPagar) r += ` Ficam ${brl(tot.aPagar)} a pagar.`;
-      return { resposta: r + avisoMes, abrir: ver(comMes("/relatorios", mes)) };
+      const cartoes = cartoesCaixa(mes, tot);
+      if (real) cartoes.push({ rotulo: "Lucro real", valor: brl(real.lucroReal), tom: real.lucroReal >= 0 ? "pos" : "neg" });
+      return { resposta: r + avisoMes, abrir: ver(comMes("/relatorios", mes)), cartoes };
     }
   }
 
@@ -437,8 +460,80 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
     return {
       resposta: `${quando} o Mercado Livre teve ${r.pedidos} ${r.pedidos === 1 ? "pedido" : "pedidos"}, ${r.unidades} ${r.unidades === 1 ? "unidade" : "unidades"}, somando ${brl(r.bruto)}. Depois de tarifas e frete, ficam ${brl(r.liquido)}. O ticket médio é ${brl(r.ticket)}.${r.cancelados ? ` Houve ${r.cancelados} ${r.cancelados === 1 ? "cancelamento" : "cancelamentos"}.` : ""}`,
       abrir: ver(comMes("/mercado-livre", alvo.length === 7 ? alvo : undefined)),
+      cartoes: [
+        { rotulo: `Mercado Livre · ${quando.replace(/^Em /, "")}`, valor: brl(r.bruto), detalhe: `${r.pedidos} pedidos · ${r.unidades} un.` },
+        { rotulo: "Líquido", valor: brl(r.liquido), detalhe: `Ticket médio ${brl(r.ticket)}` },
+      ],
     };
   }
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "nov/26"; sem mês, "geral". */
+const curto = (mes?: string) => (mes ? `${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)}/${mes.slice(2, 4)}` : "geral");
+
+const variacaoCurta = (atual: number, ant: number) => {
+  const d = ((atual - ant) / Math.abs(ant)) * 100;
+  return Math.abs(d) < 1 ? "igual ao mês anterior" : `${d > 0 ? "+" : "−"}${pct(Math.abs(d))} vs. mês anterior`;
+};
+
+function cartoesCaixa(mes: string | undefined, tot: { faturamento: number; saidasPagas: number; resultado: number }): Cartao[] {
+  return [
+    { rotulo: `Vendas · ${curto(mes)}`, valor: brl(tot.faturamento) },
+    { rotulo: "Saídas pagas", valor: brl(tot.saidasPagas) },
+    { rotulo: "Resultado de caixa", valor: brl(tot.resultado), tom: tot.resultado >= 0 ? "pos" : "neg" },
+  ];
+}
+
+// --------------------------------------------------------------- Briefing ---
+
+/** "Bom dia, Jarvis", "como estamos?", "o que tenho hoje?": resumo do dia. */
+export const BRIEFING = /(^(bom dia|boa tarde|boa noite)( |$)|resumo do dia|briefing|como estamos|o que (eu )?tenho (pra|para) hoje|novidades|me atualiza|atualizacao do dia|como (esta|ta) o dia|status do dia)/;
+
+function saudacaoDaHora() {
+  const h = Number(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }));
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+/** Resumo do dia: Mercado Livre hoje, o mês até agora, contas e o último mês fechado. */
+export async function briefing(loja: Loja, nome = ""): Promise<Resposta> {
+  const hoje = hojeBR();
+  const mes = hoje.slice(0, 7);
+  const [conta, tot, recs, reais] = await Promise.all([
+    ml.situacaoConta(loja.id), totais(loja.id, mes), painelRecorrencias(loja.id), resultadosReais(loja.id),
+  ]);
+  const vml = conta ? await ml.resumo(loja.id, hoje) : null;
+  const faltam = recs.itens.filter((r) => r.situacaoHoje === "falta" || r.situacaoHoje === "pendente");
+  const venceHoje = faltam.filter((f) => f.vencimentoHoje === hoje);
+  const ultimo = reais.at(-1);
+
+  const frases: string[] = [`${saudacaoDaHora()}${nome ? `, ${nome}` : ""}.`];
+  const cartoes: Cartao[] = [];
+  if (vml) {
+    frases.push(vml.pedidos
+      ? `Hoje o Mercado Livre já tem ${vml.pedidos} ${vml.pedidos === 1 ? "pedido" : "pedidos"}, somando ${brl(vml.bruto)}.`
+      : "Ainda não entrou pedido no Mercado Livre hoje.");
+    cartoes.push({ rotulo: "Mercado Livre hoje", valor: brl(vml.bruto), detalhe: `${vml.pedidos} pedidos · líquido ${brl(vml.liquido)}` });
+  }
+  if (tot.qtd) {
+    frases.push(`Em ${nomeMes(mes)}, até agora, entraram ${brl(tot.faturamento)} e saíram ${brl(tot.saidasPagas)}.`);
+    cartoes.push({ rotulo: `Vendas · ${curto(mes)}`, valor: brl(tot.faturamento) });
+    cartoes.push({ rotulo: "Saídas pagas", valor: brl(tot.saidasPagas), detalhe: `Resultado ${brl(tot.resultado)}`, tom: tot.resultado >= 0 ? "pos" : "neg" });
+  } else frases.push(`${cap(nomeMes(mes))} ainda não tem lançamentos.`);
+  if (venceHoje.length) frases.push(`Vence hoje: ${lista(venceHoje.map((f) => `${f.descricao.split("|")[0].trim()}, ${brl(f.valor)}`))}.`);
+  if (faltam.length) {
+    const soma = faltam.reduce((s, f) => s + f.valor, 0);
+    if (!venceHoje.length) frases.push(`Faltam ${faltam.length} ${faltam.length === 1 ? "conta fixa" : "contas fixas"} neste mês, somando ${brl(soma)}.`);
+    cartoes.push({ rotulo: "Contas fixas a pagar", valor: brl(soma), detalhe: `${faltam.length} no mês${venceHoje.length ? ` · ${venceHoje.length} vence hoje` : ""}`, tom: "alerta" });
+  } else {
+    frases.push("As contas fixas do mês estão em dia.");
+    cartoes.push({ rotulo: "Contas fixas", valor: "Em dia", tom: "pos" });
+  }
+  if (ultimo) {
+    frases.push(`O último mês fechado, ${nomeMes(ultimo.mes)}, deu lucro real de ${brl(ultimo.lucroReal)}.`);
+    cartoes.push({ rotulo: `Lucro real · ${curto(ultimo.mes)}`, valor: brl(ultimo.lucroReal), tom: ultimo.lucroReal >= 0 ? "pos" : "neg" });
+  }
+  frases.push("Em que posso ajudar?");
+  return { resposta: frases.join(" "), cartoes };
+}

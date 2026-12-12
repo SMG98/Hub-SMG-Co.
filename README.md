@@ -97,7 +97,9 @@ saídas pagas R$ 316.965,21, a pagar R$ 1.029,60, faturamento (sem a entrada XP)
 
 ## Jarvis (assessor de voz)
 
-Botão dourado no canto de todas as telas. Com o microfone ligado, diga **"Olá Jarvis"** e faça o pedido
+Botão dourado no canto de todas as telas. Abre o painel do assessor: saudação, **briefing do dia** em cartões
+(Mercado Livre hoje, vendas e saídas do mês, contas fixas a pagar, último lucro real) e as respostas com os números em destaque.
+Diga **"Bom dia, Jarvis"** (ou "resumo do dia") para ouvir o briefing. Com o microfone ligado, diga **"Olá Jarvis"** e faça o pedido
 (ex.: "qual foi o lucro de novembro?", "quanto paguei à Noriva em outubro?", "quais contas fixas faltam pagar?",
 "abra o relatório de novembro"). Ele responde falando e por escrito, e pode abrir a tela certa. Também aceita pergunta digitada.
 
@@ -106,7 +108,9 @@ Botão dourado no canto de todas as telas. Com o microfone ligado, diga **"Olá 
 - **Só consulta**: não cria, edita nem apaga nada.
 - Ouve pelo reconhecimento de voz do Google Chrome (pt-BR), só com a aba do HUB aberta. Ouvir não conta como uso:
   o login continua expirando após 30 min parado.
-- **Voz**: por padrão, a voz neural "Faber" (Piper, pt-BR), gerada no próprio navegador, grátis. Na primeira vez o
+- **Voz mais humana (grátis)**: no **Microsoft Edge**, o Jarvis usa sozinho as vozes naturais da Microsoft
+  (Antonio; também Francisca e Thalita), que o Edge oferece de graça. No Chrome elas não existem.
+- **Voz no Chrome**: a voz neural "Faber" (Piper, pt-BR), gerada no próprio navegador, grátis. Na primeira vez o
   navegador baixa o modelo (~60 MB, do Hugging Face) e guarda; os arquivos WASM ficam em `public/voz/` (copiados do
   node_modules no `npm install`, `scripts/copiar-voz.mjs`). Dá para trocar pelas vozes do Chrome no botão de ajustes do Jarvis.
 - **Opcional (pago)**: com `ANTHROPIC_API_KEY=` no `.env`, passa a usar o Claude para perguntas livres
