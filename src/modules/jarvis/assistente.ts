@@ -27,6 +27,7 @@ Como responder:
 
 Como os números do HUB funcionam:
 - Lançamentos são o caixa: o que entrou e saiu da conta (inclui saques do Mercado Pago como entrada e pagamentos a fornecedores como saída). "Faturamento" no caixa é a soma das entradas que são venda; "resultado" de caixa é faturamento menos saídas pagas.
+- Para o futuro do caixa (próximos dias, "vai faltar dinheiro", "quanto vou ter"), use fluxo_de_caixa. É uma estimativa: diga isso de leve e cite a faixa pior/melhor.
 - O resultado real (por competência) existe só nos meses fechados: vendas aprovadas, custo dos produtos, tarifa, frete, imposto, Ads, despesas, custos fixos e pró-labore até o lucro real. Quando perguntarem de lucro, prefira o lucro real se o mês estiver fechado e deixe claro qual dos dois você está usando.
 - As vendas do Mercado Livre vêm direto da API oficial e ficam separadas dos lançamentos.
 

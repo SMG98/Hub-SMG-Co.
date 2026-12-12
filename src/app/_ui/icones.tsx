@@ -30,6 +30,7 @@ export const IconeBusca = (p: P) => <Base {...p}><circle cx="11" cy="11" r="7" /
 export const IconeX = (p: P) => <Base {...p}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></Base>;
 export const IconeMais = (p: P) => <Base {...p}><path d="M12 5v14" /><path d="M5 12h14" /></Base>;
 export const IconeChevronBaixo = (p: P) => <Base {...p}><path d="m6 9 6 6 6-6" /></Base>;
+export const IconeProjecao = (p: P) => <Base {...p}><path d="M3 17c3 0 4-5 7-5 1.6 0 2.4 1 3.4 1.6" /><path d="M16.5 12.2c1.4-.9 2.6-3 4.5-4.2" strokeDasharray="1.5 2.5" /><circle cx="14.6" cy="13.4" r="1.4" /><path d="M3 21h18" /></Base>;
 export const IconeTendencia = (p: P) => <Base {...p}><path d="m22 7-8.5 8.5-5-5L2 17" /><path d="M16 7h6v6" /></Base>;
 export const IconeSaida = (p: P) => <Base {...p}><path d="M7 7h10v10" /><path d="M7 17 17 7" /></Base>;
 export const IconeBalanca = (p: P) => <Base {...p}><path d="M12 3v18" /><path d="M5 21h14" /><path d="M3 7h18" /><path d="m6 7-3 7a3 3 0 0 0 6 0Z" /><path d="m18 7-3 7a3 3 0 0 0 6 0Z" /></Base>;

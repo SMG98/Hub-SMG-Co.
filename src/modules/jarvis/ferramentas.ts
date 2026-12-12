@@ -2,6 +2,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { mesValido } from "@/lib/formato";
 import { cadastrosComUso, listarLancamentos, resumoPorMes } from "@/modules/financeiro/consultas";
+import { projecaoCaixa } from "@/modules/financeiro/caixa";
 import { painelRecorrencias } from "@/modules/financeiro/recorrencias";
 import { relatorioDoMes } from "@/modules/financeiro/relatorios";
 import { resultadosReais } from "@/modules/financeiro/resultado-real";
@@ -81,15 +82,28 @@ export const FERRAMENTAS: Tool[] = [
     },
   },
   {
+    name: "fluxo_de_caixa",
+    description:
+      "Previsão do caixa para os próximos 90 dias: saldo de hoje (informado pelo dono + lançamentos depois), ritmo médio de entradas e saídas, " +
+      "saldo previsto em 30/60/90 dias com faixa pior/melhor, dia mais apertado, se fica negativo e as contas a pagar (fixas e pendentes) com data. " +
+      "Use para \"como fica o caixa\", \"quanto vou ter daqui a X dias\", \"vai faltar dinheiro\". base: caixa (lançamentos, padrão) ou vendas (Mercado Livre).",
+    input_schema: {
+      type: "object",
+      properties: { base: { type: ["string", "null"], enum: ["caixa", "vendas", null] } },
+      required: ["base"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "abrir_pagina",
     description:
       "Abre uma tela do HUB para o usuário ver. Use quando ele pedir para abrir, mostrar, ir para ou ver uma tela. " +
       "inicio = painel inicial; lancamentos = lista de lançamentos; recorrentes = despesas recorrentes; meses = mês a mês; " +
-      "relatorios = relatório do mês; cadastros = categorias, fornecedores etc.; mercado_livre = vendas do Mercado Livre.",
+      "relatorios = relatório do mês; caixa = fluxo de caixa futuro (próximos 90 dias); cadastros = categorias, fornecedores etc.; mercado_livre = vendas do Mercado Livre.",
     input_schema: {
       type: "object",
       properties: {
-        pagina: { type: "string", enum: ["inicio", "lancamentos", "recorrentes", "meses", "relatorios", "cadastros", "mercado_livre"] },
+        pagina: { type: "string", enum: ["inicio", "lancamentos", "recorrentes", "meses", "relatorios", "caixa", "cadastros", "mercado_livre"] },
         mes: { type: ["string", "null"], description: "AAAA-MM para abrir já no mês, ou null." },
       },
       required: ["pagina", "mes"],
@@ -104,6 +118,7 @@ const ROTAS: Record<string, string> = {
   recorrentes: "/lancamentos?aba=recorrentes",
   meses: "/meses",
   relatorios: "/relatorios",
+  caixa: "/caixa",
   cadastros: "/cadastros",
   mercado_livre: "/mercado-livre",
 };
@@ -209,10 +224,23 @@ export async function executar(nome: string, e: Entrada, lojaId: string): Promis
         periodo, ...resumo, maisVendidos: top,
       });
     }
+    case "fluxo_de_caixa": {
+      const p = await projecaoCaixa(lojaId, e.base === "vendas" ? "vendas" : undefined);
+      return ok({
+        hoje: p.hoje,
+        saldo: { hoje: p.saldo.hoje, informadoEm: p.saldo.data || null, origem: p.saldo.origem ?? "nao_informado", lancadoDepois: p.saldo.movimentos },
+        ritmo: p.ritmo && { base: p.ritmo.base, entradaPorDia: p.ritmo.entradaDia, saidaPorDia: p.ritmo.saidaDia, sobraPorDia: p.ritmo.sobraDia, como: p.ritmo.como },
+        basesDisponiveis: p.disponiveis,
+        previsao: p.marcos,
+        diaMaisApertado: p.menor,
+        ficaNegativoEm: p.negativoEm,
+        contasAPagar: p.contas,
+      });
+    }
     case "abrir_pagina": {
       const base = ROTAS[String(e.pagina)];
       if (!base) return erro("Página desconhecida.");
-      const mes = mesValido(e.mes) && e.pagina !== "cadastros" ? e.mes : null;
+      const mes = mesValido(e.mes) && e.pagina !== "cadastros" && e.pagina !== "caixa" ? e.mes : null;
       const abrir = mes ? `${base}${base.includes("?") ? "&" : "?"}mes=${mes}` : base;
       return { conteudo: `Tela aberta: ${abrir}`, abrir };
     }

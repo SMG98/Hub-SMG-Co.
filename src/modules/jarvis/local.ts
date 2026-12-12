@@ -3,6 +3,7 @@ import { brl, mesAnterior, nomeMes } from "@/lib/formato";
 import {
   entradasPorCanal, listarLancamentos, mesesComDados, opcoesDeFiltro, resumoPorMes, saidasPorCategoria, totais,
 } from "@/modules/financeiro/consultas";
+import { HORIZONTE, projecaoCaixa, somaDias } from "@/modules/financeiro/caixa";
 import { hojeBR, painelRecorrencias } from "@/modules/financeiro/recorrencias";
 import { resultadoReal, resultadosReais } from "@/modules/financeiro/resultado-real";
 import * as ml from "@/modules/mercado-livre/consultas";
@@ -118,6 +119,7 @@ const REGRAS: [Intencao, RegExp][] = [
 
 const PAGINAS: [RegExp, string][] = [
   [/(recorrent|conta(s)? fixa)/, "/lancamentos?aba=recorrentes"],
+  [/(fluxo de caixa|\bcaixa\b|projec)/, "/caixa"],
   [/(relatorio)/, "/relatorios"],
   [/(lancamento)/, "/lancamentos"],
   [/(mes a mes|meses|mes por mes)/, "/meses"],
@@ -154,9 +156,10 @@ const EXEMPLOS = [
   "Como estão as vendas do Mercado Livre hoje?",
   "Qual foi o melhor mês?",
   "Abra o relatório de outubro",
+  "Como fica o caixa nos próximos 60 dias?",
 ];
 
-export const AJUDA = `Posso te dizer faturamento, lucro, gastos por categoria ou fornecedor, contas a pagar, despesas recorrentes, vendas do Mercado Livre e comparar meses. Também abro as telas. Experimente: "${EXEMPLOS[0]}", "${EXEMPLOS[3]}" ou "${EXEMPLOS[4]}"`;
+export const AJUDA = `Posso te dizer faturamento, lucro, gastos por categoria ou fornecedor, contas a pagar, despesas recorrentes, vendas do Mercado Livre, comparar meses e prever o caixa dos próximos 90 dias. Também abro as telas. Experimente: "${EXEMPLOS[0]}", "${EXEMPLOS[3]}" ou "${EXEMPLOS[4]}"`;
 
 const NAO_ENTENDI = `Não entendi bem esse pedido. Tente assim: "${EXEMPLOS[1]}", "${EXEMPLOS[2]}" ou "${EXEMPLOS[7]}".`;
 
@@ -170,6 +173,7 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
   if (!t) return { resposta: NAO_ENTENDI };
   if (/^(obrigad|valeu|show|perfeito|otimo|beleza|tchau|ate mais)/.test(t)) return { resposta: `Por nada${vc}! É só chamar.` };
   if (BRIEFING.test(t)) return briefing(loja, nome);
+  if (CAIXA.test(t) && !/(resultado|lucro|fatur|vendi\b|vendas no caixa)/.test(t)) return caixaFuturo(loja, t, QUER_VER.test(t));
   if (/^(oi|ola|e ai|tudo bem)( |$)/.test(t) && t.split(" ").length <= 4)
     return { resposta: `Olá${vc}! Em que posso ajudar?` };
 
@@ -201,7 +205,7 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
     const abrir = pagina === "/cadastros" || pagina === "/" && !periodo.mes ? pagina : comMes(pagina, periodo.mes);
     const nomes: Record<string, string> = {
       "/": "o painel inicial", "/lancamentos": "os lançamentos", "/lancamentos?aba=recorrentes": "as despesas recorrentes",
-      "/meses": "o mês a mês", "/relatorios": "o relatório", "/cadastros": "os cadastros", "/mercado-livre": "as vendas do Mercado Livre",
+      "/meses": "o mês a mês", "/caixa": "o fluxo de caixa", "/relatorios": "o relatório", "/cadastros": "os cadastros", "/mercado-livre": "as vendas do Mercado Livre",
     };
     return { resposta: `Pronto, abri ${nomes[pagina]}${periodo.mes && pagina !== "/cadastros" ? ` de ${nomeMes(periodo.mes)}` : ""}.`, abrir };
   }
@@ -530,10 +534,73 @@ export async function briefing(loja: Loja, nome = ""): Promise<Resposta> {
     frases.push("As contas fixas do mês estão em dia.");
     cartoes.push({ rotulo: "Contas fixas", valor: "Em dia", tom: "pos" });
   }
+  const cx = await projecaoCaixa(loja.id).catch(() => null);
+  if (cx?.ritmo && cx.saldo.origem) {
+    const em30 = cx.marcos[0];
+    frases.push(cx.negativoEm
+      ? `Atenção: no ritmo atual, o caixa fica negativo em ${dataCurta(cx.negativoEm)}.`
+      : `Em 30 dias, o caixa deve estar em ${brl(em30.saldo)}.`);
+    cartoes.push({ rotulo: "Caixa em 30 dias", valor: brl(em30.saldo), detalhe: `hoje ${brl(cx.saldo.hoje)}`, tom: cx.negativoEm ? "neg" : em30.saldo >= cx.saldo.hoje ? "pos" : "alerta" });
+  }
   if (ultimo) {
     frases.push(`O último mês fechado, ${nomeMes(ultimo.mes)}, deu lucro real de ${brl(ultimo.lucroReal)}.`);
     cartoes.push({ rotulo: `Lucro real · ${curto(ultimo.mes)}`, valor: brl(ultimo.lucroReal), tom: ultimo.lucroReal >= 0 ? "pos" : "neg" });
   }
   frases.push("Em que posso ajudar?");
   return { resposta: frases.join(" "), cartoes };
+}
+
+// ---------------------------------------------------------- Caixa futuro ---
+
+/** "Como fica o caixa?", "quanto vou ter daqui a 60 dias?", "fluxo de caixa". */
+export const CAIXA = /(fluxo de caixa|\bcaixa\b|saldo (futuro|previsto|projetado|da conta|em conta|na conta|daqui|no fim|de hoje|hoje|atual)|projec|previsao|vai sobrar|quanto (vou|vamos) ter|dinheiro (em|na) conta|vai faltar dinheiro|(vai|vou) ficar negativo)/;
+
+const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3 };
+
+/** Quantos dias para a frente o pedido quer (padrão 30, máximo 90). */
+function diasPedidos(t: string, hoje: string) {
+  const n = (v: string) => NUMEROS[v] ?? Number(v);
+  const d = t.match(/(\d+|um|uma|dois|duas|tres) dias?/);
+  if (d) return n(d[1]);
+  const m = t.match(/(\d+|um|dois|tres) mes(es)?/);
+  if (m) return n(m[1]) * 30;
+  if (/(proximo mes|mes que vem)/.test(t)) return 30;
+  if (/(fim do mes|final do mes)/.test(t)) {
+    const [a, mm] = hoje.split("-").map(Number);
+    return new Date(Date.UTC(a, mm, 0)).getUTCDate() - Number(hoje.slice(8, 10));
+  }
+  if (/(proxima semana|semana que vem)/.test(t)) return 7;
+  if (/(trimestre|90)/.test(t)) return 90;
+  return 30;
+}
+
+export async function caixaFuturo(loja: Loja, t: string, quer = false): Promise<Resposta> {
+  const p = await projecaoCaixa(loja.id, /(mercado livre|vendas|\bml\b)/.test(t) ? "vendas" : undefined);
+  const abrir = quer ? "/caixa" : undefined;
+  if (!p.ritmo) return { resposta: "Ainda não tenho histórico suficiente para prever o caixa. Assim que houver lançamentos, eu calculo.", abrir: "/caixa" };
+  const n = Math.min(HORIZONTE, Math.max(1, diasPedidos(t, p.hoje)));
+  const dia = p.dias[n];
+  const contas = p.contas.filter((c) => c.data <= dia.data);
+  const somaContas = contas.reduce((s, c) => s + c.valor, 0);
+  const menor = p.dias.slice(0, n + 1).reduce((m, d) => (d.saldo < m.saldo ? d : m));
+  const quando = n === 1 ? "amanhã" : `em ${n} dias, dia ${dataCurta(dia.data)},`;
+
+  const frases: string[] = [];
+  if (p.saldo.origem) frases.push(`Hoje você tem cerca de ${brl(p.saldo.hoje)} na conta.`);
+  else frases.push("Ainda não sei o saldo de hoje, então vou falar de quanto o caixa muda a partir de agora.");
+  frases.push(`Mantendo o ritmo ${p.ritmo.base === "vendas" ? "das vendas do Mercado Livre" : "dos últimos 90 dias"}, ${quando} o caixa deve ${p.saldo.origem ? `estar em ${brl(dia.saldo)}` : `variar ${brl(dia.saldo)}`}${somaContas ? `, já descontando ${brl(somaContas)} de ${contas.length === 1 ? "uma conta" : `${contas.length} contas`} a pagar` : ""}.`);
+  if (p.negativoEm && p.negativoEm <= dia.data) frases.push(`Atenção: ele fica negativo a partir de ${dataCurta(p.negativoEm)}.`);
+  else if (menor.data !== p.hoje && menor.data !== dia.data) frases.push(`O momento mais apertado é dia ${dataCurta(menor.data)}, com ${brl(menor.saldo)}.`);
+  frases.push(`No pior cenário, ${brl(dia.pessimista)}; no melhor, ${brl(dia.otimista)}.`);
+  if (!p.saldo.origem) frases.push("Informe o saldo de hoje na tela Fluxo de caixa para eu ser mais preciso.");
+
+  return {
+    resposta: frases.join(" "),
+    abrir: abrir ?? (p.saldo.origem ? undefined : "/caixa"),
+    cartoes: [
+      { rotulo: "Na conta hoje", valor: p.saldo.origem ? brl(p.saldo.hoje) : "Não informado", tom: p.saldo.origem ? undefined : "alerta" },
+      { rotulo: `Em ${n} dias · ${dataCurta(dia.data)}`, valor: brl(dia.saldo), detalhe: `faixa ${brl(dia.pessimista)} a ${brl(dia.otimista)}`, tom: dia.saldo < 0 ? "neg" : dia.saldo >= p.saldo.hoje ? "pos" : "alerta" },
+      { rotulo: "Contas no período", valor: brl(somaContas), detalhe: `${contas.length} a pagar até ${dataCurta(somaDias(p.hoje, n))}` },
+    ],
+  };
 }
