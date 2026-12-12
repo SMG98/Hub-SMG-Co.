@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { IconeSeta, IconeX } from "../../_ui/icones";
-import { acompanharVoz, calarVoz, falarTexto, listarVozes, preGerar, salvarVoz, VOZ_NEURAL, vozSalva, type OpcaoVoz, type Progresso } from "./voz";
+import { acompanharVoz, calarVoz, falarTexto, listarVozes, preGerar, salvarVoz, VOZ_AUTO, VOZ_NEURAL, vozEfetiva, vozSalva, vozesNaturais, type OpcaoVoz, type Progresso } from "./voz";
 
 /**
  * Jarvis: assessor de voz do HUB.
@@ -13,7 +13,9 @@ import { acompanharVoz, calarVoz, falarTexto, listarVozes, preGerar, salvarVoz, 
  */
 
 type Fase = "parado" | "aguardando" | "ouvindo" | "pensando" | "falando";
-type Turno = { de: "voce" | "jarvis"; texto: string; erro?: boolean };
+type Cartao = { rotulo: string; valor: string; detalhe?: string; tom?: "pos" | "neg" | "alerta" };
+type Turno = { de: "voce" | "jarvis"; texto: string; erro?: boolean; cartoes?: Cartao[] };
+type RespostaJarvis = { resposta?: string; abrir?: string; erro?: string; cartoes?: Cartao[] };
 
 // Tipos mínimos do reconhecimento de voz (ainda não estão no TypeScript padrão).
 type Alternativa = { transcript: string };
@@ -48,8 +50,10 @@ function lerDespertar(frase: string): string | null {
   const m = DESPERTAR.exec(n);
   if (!m) return null;
   const fim = m.index + m[0].length;
-  const resto = fim < origem.length ? nfd.slice(origem[fim]) : "";
-  return resto.normalize("NFC").replace(/^[\s,.!?]+/, "").trim();
+  const resto = (fim < origem.length ? nfd.slice(origem[fim]) : "").normalize("NFC").replace(/^[\s,.!?]+/, "").trim();
+  // "Bom dia, Jarvis" sozinho: vira o pedido do briefing do dia.
+  const antes = /(bom dia|boa tarde|boa noite)/.exec(n.slice(0, m.index))?.[1];
+  return resto || antes || "";
 }
 
 /** Texto para falar: "R$ 1.234,56" vira "1.234 reais e 56 centavos". */
@@ -77,8 +81,8 @@ const SILENCIO_MS = 900;
 const SAUDAR_APOS_MS = 450;
 
 const saudacoes = (nome: string) => nome
-  ? [`Pois não, ${nome}?`, `Oi, ${nome}! Pode falar.`, `Estou aqui, ${nome}.`, `Diga, ${nome}.`]
-  : ["Pois não?", "Oi! Pode falar.", "Estou aqui.", "Diga."];
+  ? [`Pois não, ${nome}?`, `Às suas ordens, ${nome}.`, `Estou aqui, ${nome}.`, `Diga, ${nome}.`]
+  : ["Pois não?", "Às suas ordens.", "Estou aqui.", "Diga."];
 
 const ENCERRAR = /^(obrigad[oa]|valeu|so isso|e so|era isso|tchau|ate mais|ate logo|pode parar|nada nao|nao obrigad)/;
 const PARAR = /^(para|pare|chega|silencio|cala|espera)( |$)/;
@@ -86,10 +90,10 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 
 /** Fala só o começo de respostas longas; o texto completo fica na tela. */
 function trechoFalado(t: string) {
-  if (t.length <= 240) return t;
-  const frases = t.match(/[^.!?]+[.!?]*/g) ?? [t];
+  if (t.length <= 420) return t;
+  const frases = t.split(/(?<=[.!?])\s+/);
   let r = "";
-  for (const f of frases) { if ((r + f).length > 240 && r) break; r += f; }
+  for (const f of frases) { if ((r + f).length > 420 && r) break; r += `${f} `; }
   return `${r.trim()} Os detalhes estão na tela.`;
 }
 
@@ -106,10 +110,13 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
 
   const [ajustes, setAjustes] = useState(false);
   const [vozes, setVozes] = useState<OpcaoVoz[]>([]);
-  const [vozId, setVozId] = useState(VOZ_NEURAL);
+  const [vozId, setVozId] = useState(VOZ_AUTO);
+  const [temNatural, setTemNatural] = useState(true);
+  const [briefing, setBriefing] = useState<RespostaJarvis | null>(null);
+  const briefingPedido = useRef(false);
   const [progresso, setProgresso] = useState<Progresso | null>(null);
   const [nome, setNome] = useState(nomeSessao);
-  const vozIdRef = useRef(VOZ_NEURAL);
+  const vozIdRef = useRef(VOZ_AUTO);
   const nomeRef = useRef(nomeSessao);
 
   const faseRef = useRef<Fase>("parado");
@@ -219,14 +226,14 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
         setTimeout(() => router.replace("/login"), 1800);
         return;
       }
-      const d = (await r.json().catch(() => ({}))) as { resposta?: string; abrir?: string; erro?: string };
+      const d = (await r.json().catch(() => ({}))) as RespostaJarvis;
       if (!r.ok || !d.resposta) {
         adicionar({ de: "jarvis", texto: d.erro ?? "Não consegui responder agora.", erro: true });
         abrirConversa();
         reiniciarEscuta();
         return;
       }
-      adicionar({ de: "jarvis", texto: d.resposta });
+      adicionar({ de: "jarvis", texto: d.resposta, cartoes: d.cartoes });
       if (d.abrir) router.push(d.abrir);
       falar(trechoFalado(d.resposta), encerrar ? "aguardar" : "conversa");
     } catch {
@@ -257,8 +264,8 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
     vozIdRef.current = escolhida;
     acompanharVoz(setProgresso);
     // Voz carregada já na abertura da página e cumprimentos gerados antes: a resposta ao "Olá Jarvis" sai na hora.
-    if (escolhida === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
-    const atualizarVozes = () => setVozes(listarVozes());
+    if (vozEfetiva(escolhida) === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
+    const atualizarVozes = () => { setVozes(listarVozes()); setTemNatural(vozesNaturais().length > 0); };
     if (podeFalar) window.speechSynthesis.addEventListener("voiceschanged", atualizarVozes);
     queueMicrotask(() => {
       setSuporte({ ouvir: Boolean(Classe), falar: podeFalar });
@@ -396,7 +403,7 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
     setVozId(id);
     vozIdRef.current = id;
     salvarVoz(id);
-    if (id === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
+    if (vozEfetiva(id) === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current));
   }
 
   function trocarNome(n: string) {
@@ -409,7 +416,7 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
   function testarVoz() {
     if (faseRef.current === "pensando") return;
     const n = nomeRef.current;
-    falar(`Olá${n ? `, ${n}` : ""}! Eu sou o Jarvis. É só me chamar que eu respondo na hora.`, "aguardar");
+    falar(`Olá${n ? `, ${n}` : ""}. Eu sou o Jarvis, seu assessor. Posso te passar o resumo do dia, os números de qualquer mês e as contas a pagar. É só me chamar.`, "aguardar");
   }
 
   function enviar(e: FormEvent) {
@@ -427,60 +434,83 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
     return () => window.removeEventListener("keydown", tecla);
   }, [aberto]);
 
+  // Briefing do dia: carregado quando o assessor abre pela primeira vez (só leitura, sem custo).
+  const carregarBriefing = useCallback(async () => {
+    briefingPedido.current = true;
+    try {
+      const r = await fetch("/jarvis", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ briefing: true, nome: nomeRef.current }), redirect: "manual",
+      });
+      if (!r.ok) { briefingPedido.current = false; return; }
+      setBriefing((await r.json()) as RespostaJarvis);
+    } catch { briefingPedido.current = false; }
+  }, []);
+  useEffect(() => { if (aberto && !briefingPedido.current) void carregarBriefing(); }, [aberto, carregarBriefing]);
+
   const ligado = fase !== "parado";
+  const agora = new Date();
+  const hora = agora.getHours();
+  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+  const hojeExtenso = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const opcoesVoz: OpcaoVoz[] = [
+    { id: VOZ_AUTO, nome: "Automática", detalhe: temNatural ? "Usa a voz natural do Edge" : "A mais humana disponível neste navegador" },
+    ...vozes,
+  ];
 
   return (
-    <div className="nao-imprimir fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3 sm:bottom-7 sm:right-7">
+    <div className="nao-imprimir">
       {aberto && (
-        <section role="dialog" aria-label="Jarvis"
-          className="jarvis-painel flex max-h-[min(620px,calc(100vh-8rem))] w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-marinho/85 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
-          <header className="flex items-center gap-3 border-b border-white/[0.06] px-5 py-4">
-            <Orbe fase={fase} tamanho={34} />
+        <section role="dialog" aria-label="Jarvis, seu assessor"
+          className="jarvis-painel fixed inset-y-3 right-3 z-50 flex w-[min(460px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-marinho/90 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-2xl">
+          <header className="flex items-center gap-3 border-b border-white/[0.06] px-6 py-4">
+            <Orbe fase={fase} tamanho={38} />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="font-display text-xl text-creme">Jarvis</p>
-              <p className="truncate text-[11px] tracking-wide text-nevoa/60" aria-live="polite">
-                {fase === "falando" && progresso?.fase === "baixando" ? `Preparando a voz… ${progresso.pct ?? 0}%` : STATUS[fase]}
+              <p className="font-display text-[22px] text-creme">Jarvis</p>
+              <p className="truncate text-[11px] uppercase tracking-[0.16em] text-nevoa/55" aria-live="polite">
+                {fase === "falando" && progresso?.fase === "baixando" ? `Preparando a voz… ${progresso.pct ?? 0}%` : fase === "parado" ? "Seu assessor" : STATUS[fase]}
               </p>
             </div>
-            <button type="button" onClick={() => setAjustes((a) => !a)} title="Escolher a voz" aria-pressed={ajustes}
-              className={`flex size-8 items-center justify-center rounded-lg transition hover:bg-white/[0.06] hover:text-champanhe ${ajustes ? "text-champanhe" : "text-nevoa/60"}`}>
+            <button type="button" onClick={() => setAjustes((a) => !a)} title="Nome e voz" aria-pressed={ajustes}
+              className={`flex size-9 items-center justify-center rounded-xl transition hover:bg-white/[0.06] hover:text-champanhe ${ajustes ? "text-champanhe" : "text-nevoa/60"}`}>
               <IconeAjustes />
             </button>
             {suporte.falar && (
               <button type="button" onClick={alternarVoz} title={voz ? "Desligar a voz" : "Ligar a voz"}
-                className="flex size-8 items-center justify-center rounded-lg text-nevoa/60 transition hover:bg-white/[0.06] hover:text-champanhe">
+                className="flex size-9 items-center justify-center rounded-xl text-nevoa/60 transition hover:bg-white/[0.06] hover:text-champanhe">
                 <IconeAlto mudo={!voz} />
               </button>
             )}
             <button type="button" onClick={() => setAberto(false)} title="Fechar (Esc)"
-              className="flex size-8 items-center justify-center rounded-lg text-nevoa/60 transition hover:bg-white/[0.06] hover:text-creme">
+              className="flex size-9 items-center justify-center rounded-xl text-nevoa/60 transition hover:bg-white/[0.06] hover:text-creme">
               <IconeX tamanho={16} />
             </button>
           </header>
 
           {ajustes && (
-            <div className="space-y-3 border-b border-white/[0.06] bg-white/[0.02] px-5 py-4">
+            <div className="space-y-3 border-b border-white/[0.06] bg-white/[0.02] px-6 py-4">
               <label className="block">
                 <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Como devo te chamar?</span>
-                <input value={nome} onChange={(e) => trocarNome(e.target.value)} onBlur={() => { if (vozIdRef.current === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current)); }}
+                <input value={nome} onChange={(e) => trocarNome(e.target.value)} onBlur={() => { if (vozEfetiva(vozIdRef.current) === VOZ_NEURAL) preGerar(saudacoes(nomeRef.current)); }}
                   placeholder="Seu nome" className="campo h-10 w-full px-3 text-sm" maxLength={30} />
               </label>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55">Voz do Jarvis</p>
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {vozes.map((v) => (
+              {!temNatural && <DicaEdge />}
+              <div className="max-h-52 space-y-1 overflow-y-auto">
+                {opcoesVoz.map((v) => (
                   <label key={v.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition ${vozId === v.id ? "border-champanhe/40 bg-champanhe/[0.07]" : "border-transparent hover:bg-white/[0.04]"}`}>
                     <input type="radio" name="voz" className="accent-[#d8bd8a]" checked={vozId === v.id} onChange={() => escolherVoz(v.id)} />
                     <span className="min-w-0 leading-tight">
-                      <span className="block text-sm text-creme">{v.nome}</span>
+                      <span className="block text-sm text-creme">{v.nome}{v.natural && <span className="ml-2 rounded-full bg-champanhe/15 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-champanhe">Recomendada</span>}</span>
                       <span className="block text-[11px] text-nevoa/50">{v.detalhe}</span>
                     </span>
                   </label>
                 ))}
               </div>
-              {vozId === VOZ_NEURAL && progresso?.fase === "baixando" && (
+              {vozEfetiva(vozId) === VOZ_NEURAL && progresso?.fase === "baixando" && (
                 <p className="text-[11px] text-champanhe">Baixando a voz pela primeira vez… {progresso.pct ?? 0}%</p>
               )}
-              {vozId === VOZ_NEURAL && progresso?.fase === "erro" && (
+              {vozEfetiva(vozId) === VOZ_NEURAL && progresso?.fase === "erro" && (
                 <p className="text-[11px] text-alerta">Não consegui baixar a voz neural agora (confira a internet). Enquanto isso, uso a voz do sistema.</p>
               )}
               <button type="button" onClick={testarVoz} disabled={fase === "pensando"} className="btn-contorno w-full justify-center text-sm">
@@ -489,71 +519,125 @@ export function Jarvis({ nome: nomeSessao = "" }: { nome?: string }) {
             </div>
           )}
 
-          <>
-              <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-                {conversa.length === 0 && !parcial && (
-                  <div className="space-y-3 py-2 text-sm text-nevoa/70">
-                    <p>Olá! Sou o assessor do seu HUB. Pergunte o que quiser sobre os números da loja.</p>
-                    <ul className="space-y-1.5 text-[13px] text-nevoa/55">
-                      {["Qual foi o lucro de novembro?", "Quanto gastei com marketing este mês?", "Quais contas fixas faltam pagar?", "Como estão as vendas do Mercado Livre hoje?", "Abra o relatório de novembro"].map((s) => (
-                        <li key={s}>
-                          <button type="button" onClick={() => void perguntar(s)} className="link-sutil text-left">“{s}”</button>
-                        </li>
-                      ))}
-                    </ul>
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            {conversa.length === 0 && !parcial && (
+              <div className="space-y-6">
+                <div>
+                  <p className="font-display text-[34px] leading-tight text-creme">{saudacao}{nome ? `, ${nome}` : ""}.</p>
+                  <p className="mt-1 text-sm capitalize text-nevoa/55">{hojeExtenso}</p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-champanhe/80">Briefing do dia</p>
+                    <button type="button" onClick={() => void perguntar("Resumo do dia")} disabled={fase === "pensando"}
+                      className="link-sutil flex items-center gap-1.5 text-xs text-nevoa/70">
+                      <IconeAlto /> Ouvir o briefing
+                    </button>
                   </div>
-                )}
-                {conversa.map((t, i) => (
-                  <div key={i} className={`jarvis-bolha ${t.de === "voce" ? "ml-8 rounded-br-md bg-white/[0.06] text-creme" : `mr-4 rounded-bl-md border ${t.erro ? "border-negativo/30 text-negativo" : "border-champanhe/20 text-creme"} bg-champanhe/[0.05]`}`}>
-                    {t.texto}
+                  {briefing?.cartoes ? <Cartoes itens={briefing.cartoes} /> : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {[0, 1, 2, 3].map((i) => <div key={i} className="jarvis-cartao h-[84px] animate-pulse" />)}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-nevoa/45">Pergunte, por exemplo</p>
+                  <div className="flex flex-wrap gap-2">
+                    {["Qual foi o lucro de novembro?", "Quanto gastei este mês?", "Quais contas fixas faltam pagar?", "Vendas do Mercado Livre hoje", "Abra o relatório de novembro"].map((s) => (
+                      <button key={s} type="button" onClick={() => void perguntar(s)}
+                        className="rounded-full border border-white/[0.08] px-3 py-1.5 text-xs text-nevoa/75 transition hover:border-champanhe/40 hover:bg-champanhe/[0.06] hover:text-creme">
+                        {s}
+                      </button>
+                    ))}
                   </div>
-                ))}
-                {parcial && <div className="jarvis-bolha ml-8 rounded-br-md bg-white/[0.04] italic text-nevoa/70">{parcial}…</div>}
-                {fase === "pensando" && (
-                  <div className="jarvis-bolha mr-4 flex w-fit gap-1.5 rounded-bl-md border border-champanhe/20 bg-champanhe/[0.05]">
-                    <span className="jarvis-ponto" /><span className="jarvis-ponto [animation-delay:.15s]" /><span className="jarvis-ponto [animation-delay:.3s]" />
-                  </div>
-                )}
-                <div ref={fimRef} />
+                </div>
+                {suporte.falar && !temNatural && <DicaEdge />}
               </div>
+            )}
+            {conversa.map((t, i) => t.de === "voce" ? (
+              <div key={i} className="jarvis-bolha ml-10 rounded-br-md bg-white/[0.06] text-creme">{t.texto}</div>
+            ) : (
+              <div key={i} className="jarvis-resposta space-y-3">
+                <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-champanhe/70">
+                  <span className="size-1.5 rounded-full bg-champanhe" /> Jarvis
+                </div>
+                <p className={`text-[15px] leading-relaxed ${t.erro ? "text-negativo" : "text-creme/95"}`}>{t.texto}</p>
+                {t.cartoes && t.cartoes.length > 0 && <Cartoes itens={t.cartoes} />}
+              </div>
+            ))}
+            {parcial && <div className="jarvis-bolha ml-10 rounded-br-md bg-white/[0.04] italic text-nevoa/70">{parcial}…</div>}
+            {fase === "pensando" && (
+              <div className="flex w-fit gap-1.5 py-2">
+                <span className="jarvis-ponto" /><span className="jarvis-ponto [animation-delay:.15s]" /><span className="jarvis-ponto [animation-delay:.3s]" />
+              </div>
+            )}
+            <div ref={fimRef} />
+          </div>
 
-              {aviso && <p className="mx-5 mb-2 rounded-lg border border-alerta/25 bg-alerta/[0.06] px-3 py-2 text-xs text-alerta">{aviso}</p>}
-              {!suporte.ouvir && (
-                <p className="mx-5 mb-2 text-xs text-nevoa/50">Este navegador não ouve comandos de voz. Use o Google Chrome ou digite abaixo.</p>
-              )}
+          {aviso && <p className="mx-6 mb-2 rounded-lg border border-alerta/25 bg-alerta/[0.06] px-3 py-2 text-xs text-alerta">{aviso}</p>}
+          {!suporte.ouvir && (
+            <p className="mx-6 mb-2 text-xs text-nevoa/50">Este navegador não ouve comandos de voz. Use o Microsoft Edge ou o Google Chrome, ou digite abaixo.</p>
+          )}
 
-              <form onSubmit={enviar} className="flex items-center gap-2 border-t border-white/[0.06] p-3">
-                {suporte.ouvir && (
-                  <button type="button" onClick={alternarMicrofone} aria-pressed={ligado}
-                    title={ligado ? "Desligar o microfone" : "Ligar o microfone"}
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-xl border transition ${ligado ? "border-champanhe/40 bg-champanhe/15 text-champanhe" : "border-white/[0.08] text-nevoa/60 hover:border-champanhe/30 hover:text-champanhe"}`}>
-                    <IconeMicrofone desligado={!ligado} />
-                  </button>
-                )}
-                <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ou digite sua pergunta…"
-                  className="campo h-11 min-w-0 flex-1 px-3.5 text-sm" maxLength={1000} />
-                <button type="submit" disabled={!texto.trim() || fase === "pensando"} title="Perguntar"
-                  className="btn-primario flex size-11 shrink-0 items-center justify-center rounded-xl! p-0!">
-                  <IconeSeta tamanho={17} className="seta" />
-                </button>
-              </form>
-          </>
+          <form onSubmit={enviar} className="flex items-center gap-2 border-t border-white/[0.06] p-4">
+            {suporte.ouvir && (
+              <button type="button" onClick={alternarMicrofone} aria-pressed={ligado}
+                title={ligado ? "Desligar o microfone" : "Ligar o microfone"}
+                className={`flex size-11 shrink-0 items-center justify-center rounded-xl border transition ${ligado ? "border-champanhe/40 bg-champanhe/15 text-champanhe" : "border-white/[0.08] text-nevoa/60 hover:border-champanhe/30 hover:text-champanhe"}`}>
+                <IconeMicrofone desligado={!ligado} />
+              </button>
+            )}
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={ligado ? "Diga “Olá Jarvis” ou digite…" : "Digite sua pergunta…"}
+              className="campo h-11 min-w-0 flex-1 px-3.5 text-sm" maxLength={1000} />
+            <button type="submit" disabled={!texto.trim() || fase === "pensando"} title="Perguntar"
+              className="btn-primario flex size-11 shrink-0 items-center justify-center rounded-xl! p-0!">
+              <IconeSeta tamanho={17} className="seta" />
+            </button>
+          </form>
         </section>
       )}
 
-      <button type="button"
-        onClick={() => { if (fase === "falando") calar(); else setAberto((a) => !a); }}
-        title={fase === "falando" ? "Parar de falar" : "Jarvis — seu assessor"}
-        aria-label="Abrir o Jarvis"
-        className="group relative flex items-center gap-3">
-        {!aberto && ligado && (
-          <span className="jarvis-dica pointer-events-none hidden rounded-full border border-white/[0.08] bg-marinho/80 px-3.5 py-1.5 text-xs text-nevoa/80 backdrop-blur-xl sm:block">
-            {STATUS[fase]}
-          </span>
-        )}
-        <Orbe fase={fase} tamanho={58} />
-      </button>
+      {!aberto && (
+        <button type="button"
+          onClick={() => { if (fase === "falando") calar(); else setAberto(true); }}
+          title={fase === "falando" ? "Parar de falar" : "Jarvis, seu assessor"}
+          aria-label="Abrir o Jarvis"
+          className="group fixed bottom-5 right-5 z-40 flex items-center gap-3 sm:bottom-7 sm:right-7">
+          {ligado && (
+            <span className="jarvis-dica pointer-events-none hidden rounded-full border border-white/[0.08] bg-marinho/80 px-3.5 py-1.5 text-xs text-nevoa/80 backdrop-blur-xl sm:block">
+              {STATUS[fase]}
+            </span>
+          )}
+          <Orbe fase={fase} tamanho={58} />
+        </button>
+      )}
     </div>
+  );
+}
+
+/** Números em destaque da resposta. */
+function Cartoes({ itens }: { itens: Cartao[] }) {
+  const cor = { pos: "text-emerald-300", neg: "text-negativo", alerta: "text-alerta" } as const;
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      {itens.map((c, i) => (
+        <div key={i} className={`jarvis-cartao ${itens.length % 2 === 1 && i === 0 ? "col-span-2" : ""}`} style={{ animationDelay: `${i * 60}ms` }}>
+          <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-nevoa/50">{c.rotulo}</p>
+          <p className={`mt-1.5 font-display text-[22px] leading-none tabular-nums ${c.tom ? cor[c.tom] : "text-creme"}`}>{c.valor}</p>
+          {c.detalhe && <p className="mt-1.5 truncate text-[11px] text-nevoa/55">{c.detalhe}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DicaEdge() {
+  return (
+    <p className="rounded-xl border border-champanhe/20 bg-champanhe/[0.05] px-3 py-2.5 text-xs leading-relaxed text-nevoa/80">
+      <span className="text-champanhe">Dica:</span> para a voz mais humana (grátis), abra o HUB no <strong className="font-medium text-creme">Microsoft Edge</strong>. Lá aparecem as vozes naturais Antonio, Francisca e Thalita.
+    </p>
   );
 }
 

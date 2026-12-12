@@ -1,28 +1,57 @@
 /**
  * Voz do Jarvis.
- * - "Neural": voz Piper (Faber, pt-BR) gerada no próprio navegador, grátis e bem mais natural.
+ * - "Natural": vozes neurais da Microsoft (Antonio, Francisca, Thalita) que o Microsoft Edge oferece de graça.
+ *   São as mais humanas. Aparecem só no Edge; no Chrome não existem.
+ * - "Neural": voz Piper (Faber, pt-BR) gerada no próprio navegador, grátis. Reserva para o Chrome.
  *   Na primeira vez o navegador baixa o modelo (~60 MB) e guarda; depois funciona até sem internet.
- * - "Sistema": vozes que o Chrome oferece (Google português, Luciana...). Ficam como reserva.
+ * - "Sistema": as demais vozes do navegador (Google português, Luciana...).
+ * - "Automática" (padrão): a natural do Edge se houver; senão a Faber.
  */
 
 export const VOZ_NEURAL = "neural:pt_BR-faber-medium";
+export const VOZ_AUTO = "auto";
 const CHAVE_VOZ_ID = "hub-jarvis-voz-id";
 
-export type OpcaoVoz = { id: string; nome: string; detalhe: string };
+export type OpcaoVoz = { id: string; nome: string; detalhe: string; natural?: boolean };
 
-/** Vozes disponíveis: a neural primeiro, depois as do sistema em português do Brasil. */
+const vozesPtBr = () => typeof window !== "undefined" && "speechSynthesis" in window
+  ? window.speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("pt-br"))
+  : [];
+
+/** Voz neural da Microsoft ("Microsoft Antonio Online (Natural) - Portuguese (Brazil)"). */
+const ehNatural = (v: SpeechSynthesisVoice) => /natural/i.test(v.name) || (/microsoft/i.test(v.name) && /online/i.test(v.name));
+/** Ordem de preferência entre as naturais: voz masculina de assessor primeiro. */
+const ORDEM_NATURAL = [/antonio/i, /francisca/i, /thalita/i, /.*/];
+const nomeCurto = (n: string) => n.replace(/^Microsoft\s+/i, "").replace(/\s+Online.*$/i, "").replace(/\s*\(.*\)$/, "").replace(/\s+-\s+.*$/, "");
+
+export function vozesNaturais() {
+  const nat = vozesPtBr().filter(ehNatural);
+  return ORDEM_NATURAL.flatMap((r) => nat.filter((v) => r.test(v.name))).filter((v, i, a) => a.indexOf(v) === i);
+}
+
+/** Vozes disponíveis: naturais do Edge, Faber e as demais do sistema em português do Brasil. */
 export function listarVozes(): OpcaoVoz[] {
-  const sistema = typeof window !== "undefined" && "speechSynthesis" in window
-    ? window.speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("pt-br"))
-    : [];
+  const todas = vozesPtBr();
+  const nat = vozesNaturais();
   return [
-    { id: VOZ_NEURAL, nome: "Faber (neural)", detalhe: "Mais natural · grátis · roda no seu computador" },
-    ...sistema.map((v) => ({ id: `sistema:${v.name}`, nome: v.name.replace(/\s*\(.*\)$/, ""), detalhe: v.localService ? "Voz do sistema" : "Voz do Google (online)" })),
+    ...nat.map((v) => ({ id: `sistema:${v.name}`, nome: `${nomeCurto(v.name)} (natural)`, detalhe: "A mais humana · grátis · Microsoft Edge", natural: true })),
+    { id: VOZ_NEURAL, nome: "Faber (neural)", detalhe: "Grátis · roda no seu computador" },
+    ...todas.filter((v) => !nat.includes(v)).map((v) => ({ id: `sistema:${v.name}`, nome: nomeCurto(v.name), detalhe: v.localService ? "Voz do sistema" : "Voz online do navegador" })),
   ];
 }
 
-export const vozSalva = () => (typeof localStorage === "undefined" ? VOZ_NEURAL : localStorage.getItem(CHAVE_VOZ_ID) ?? VOZ_NEURAL);
+export const vozSalva = () => (typeof localStorage === "undefined" ? VOZ_AUTO : localStorage.getItem(CHAVE_VOZ_ID) ?? VOZ_AUTO);
 export const salvarVoz = (id: string) => localStorage.setItem(CHAVE_VOZ_ID, id);
+
+/** Qual voz vai falar de fato: "auto" vira a natural do Edge (se houver) ou a Faber. */
+export function vozEfetiva(id: string) {
+  if (id !== VOZ_AUTO) {
+    // Voz escolhida que sumiu (ex.: escolheu no Edge e abriu no Chrome): volta ao automático.
+    if (!id.startsWith("sistema:") || vozesPtBr().some((v) => v.name === id.slice(8))) return id;
+  }
+  const nat = vozesNaturais()[0];
+  return nat ? `sistema:${nat.name}` : VOZ_NEURAL;
+}
 
 // --------------------------------------------------------------- Neural ---
 
@@ -72,7 +101,8 @@ export function prepararVozNeural() {
 
 /** Frases curtas para começar a falar logo, enquanto gera o resto. */
 function frases(texto: string) {
-  const partes = texto.match(/[^.!?…]+[.!?…]*/g)?.map((p) => p.trim()).filter(Boolean) ?? [texto];
+  // Corta só no fim de frase (pontuação seguida de espaço), nunca dentro de "33.027".
+  const partes = texto.split(/(?<=[.!?…])\s+/).map((p) => p.trim()).filter(Boolean);
   const r: string[] = [];
   for (const p of partes) {
     // A primeira frase vai sozinha (começa a falar mais rápido); as seguintes se juntam se forem curtas.
@@ -95,23 +125,28 @@ export function calarVoz() {
 function falarSistema(texto: string, nome: string | null, fim: () => void) {
   if (!("speechSynthesis" in window)) return fim();
   const synth = window.speechSynthesis;
-  const u = new SpeechSynthesisUtterance(texto);
-  u.lang = "pt-BR";
-  u.rate = 1.04;
-  const vozes = synth.getVoices().filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("pt-br"));
-  const v = (nome && vozes.find((x) => x.name === nome)) || vozes.find((x) => /luciana|felipe/i.test(x.name)) || vozes[0];
-  if (v) u.voice = v;
-  u.onend = fim;
-  u.onerror = fim;
-  synth.speak(u);
+  const vozes = vozesPtBr();
+  const v = (nome && vozes.find((x) => x.name === nome)) || vozesNaturais()[0] || vozes.find((x) => /luciana|felipe/i.test(x.name)) || vozes[0];
+  // Uma frase por vez: evita o corte de falas longas e soa com pausas mais naturais.
+  const partes = frases(texto);
+  partes.forEach((p, i) => {
+    const u = new SpeechSynthesisUtterance(p);
+    u.lang = "pt-BR";
+    u.rate = v && ehNatural(v) ? 1 : 1.04;
+    try { if (v) u.voice = v; } catch { /* voz inválida: usa a padrão */ }
+    if (i === partes.length - 1) { u.onend = fim; u.onerror = fim; }
+    else u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") fim(); };
+    synth.speak(u);
+  });
 }
 
 /**
  * Fala o texto com a voz escolhida e chama `fim` ao terminar (ou ao ser interrompida).
  * Se a voz neural falhar (sem internet na primeira vez, por exemplo), usa a voz do sistema.
  */
-export function falarTexto(texto: string, vozId: string, fim: () => void) {
+export function falarTexto(texto: string, escolhida: string, fim: () => void) {
   calarVoz();
+  const vozId = vozEfetiva(escolhida);
   let terminou = false;
   const acabar = () => { if (!terminou) { terminou = true; fim(); } };
 
