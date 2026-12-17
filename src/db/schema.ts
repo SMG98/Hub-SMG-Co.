@@ -248,6 +248,23 @@ export const resultadosMes = pgTable(
   (t) => [primaryKey({ columns: [t.lojaId, t.mes] })],
 );
 
+/**
+ * Saldo que o dono informou que tinha nas contas numa data. É o ponto de partida do
+ * fluxo de caixa futuro: dali em diante o HUB soma e subtrai os lançamentos.
+ */
+export const saldosCaixa = pgTable(
+  "saldos_caixa",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    data: date("data").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    obs: text("obs"),
+    ...timestamps,
+  },
+  (t) => [index("saldos_caixa_loja_data").on(t.lojaId, t.data)],
+);
+
 // --------------------------------------------------------------- Usuários ---
 
 /** proprietario: dono da empresa, acesso total. admin: gerencia tudo. operador: lança no dia a dia. */
