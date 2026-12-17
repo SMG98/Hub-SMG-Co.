@@ -6,7 +6,7 @@ import { IconeAtualizar } from "../../../_ui/icones";
 
 const INTERVALO = 30_000;
 
-type Resposta = { novos: number; atualizados: number; pendente: boolean; lidos: number; erro?: string };
+type Resposta = { novos: number; atualizados: number; pendente: boolean; lidos: number; erro?: string; custos?: boolean };
 
 /**
  * Mantém os números em tempo real: a cada 30 segundos pede ao servidor para buscar
@@ -18,7 +18,8 @@ export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
   const router = useRouter();
   const [rodando, setRodando] = useState(false);
   const [quando, setQuando] = useState<number | null>(ultimaSync ? Date.parse(ultimaSync) : null);
-  const [agora, setAgora] = useState(() => Date.now());
+  // Começa igual ao servidor (evita diferença na hidratação); o relógio anda depois.
+  const [agora, setAgora] = useState(() => (ultimaSync ? Date.parse(ultimaSync) : 0));
   const [erro, setErro] = useState<string | null>(null);
   const [novidade, setNovidade] = useState(0);
   const ocupado = useRef(false);
@@ -33,7 +34,7 @@ export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
         if (r.status === 401) { router.push("/login"); return; }
         const d: Resposta = await r.json();
         setErro(d.erro ?? null);
-        if (d.novos || d.atualizados) {
+        if (d.novos || d.atualizados || d.custos) {
           if (d.novos) setNovidade((n) => n + d.novos);
           router.refresh();
         }

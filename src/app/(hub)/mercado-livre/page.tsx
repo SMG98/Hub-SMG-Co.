@@ -15,6 +15,9 @@ import { autorizar, desconectarConta, esquecerApp } from "./actions";
 import { AoVivo } from "./_ui/ao-vivo";
 import { Copiavel, FormularioApp, FormularioRetorno } from "./_ui/formularios";
 import { GraficoDiario } from "./_ui/grafico-diario";
+import { custosMes, situacaoCustos } from "@/modules/mercado-livre/custos";
+import { resultadoReal } from "@/modules/financeiro/resultado-real";
+import Link from "next/link";
 
 export const metadata = { title: "Mercado Livre · HUB SMG & Co." };
 
@@ -111,6 +114,13 @@ function Autorizar({ erro, lojaNome }: { erro?: string; lojaNome: string }) {
           <form action={esquecerApp} className="inline"><button className="link-sutil text-xs text-nevoa/60">trocar</button></form></div>
         </Passo>
         <Passo n={2} i={2} titulo="Autorize o HUB">
+          {!RETORNO_AUTOMATICO && (
+            <div className="space-y-2 rounded-xl border border-champanhe/15 bg-champanhe/[0.04] px-4 py-3">
+              <p>Antes, confira no <a href="https://developers.mercadolivre.com.br/devcenter" target="_blank" rel="noreferrer" className="link-sutil text-champanhe">DevCenter</a>{" "}
+                que a {b("URI de redirect")} do aplicativo é exatamente esta (se não for, clique em editar, troque e salve):</p>
+              <Copiavel texto={REDIRECT_URI} />
+            </div>
+          )}
           <p>Abre a tela do Mercado Livre. Confira que é a conta da loja {b(lojaNome)} e clique em {b("Permitir")}.</p>
           <form action={autorizar}>
             <button className="btn-primario h-12 px-6 text-sm">Autorizar no Mercado Livre <IconeSeta tamanho={16} className="seta" /></button>
@@ -119,8 +129,9 @@ function Autorizar({ erro, lojaNome }: { erro?: string; lojaNome: string }) {
         {!RETORNO_AUTOMATICO && (
           <Passo n={3} i={3} titulo="Cole o endereço da página que abriu">
             <p>
-              Depois de permitir, o Mercado Livre abre a página do Google. Clique na barra de endereço lá em cima,
-              copie o endereço inteiro ({b("⌘C")}) e cole aqui ({b("⌘V")}). Ele tem um código que vale só alguns minutos.
+              Depois de permitir, abre uma página branca escrita {b("Example Domain")}. Ela é só um ponto de parada:
+              clique na barra de endereço lá em cima, copie o endereço inteiro ({b("⌘C")}) e cole aqui ({b("⌘V")}).
+              Ele termina com um código {b("code=TG-…")} que vale só alguns minutos.
             </p>
             <FormularioRetorno />
           </Passo>
@@ -149,10 +160,14 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
   const mes = escolherMes(mesPedido, meses);
   const ant = mesAnterior(mes);
 
-  const [rHoje, rOntem, rMes, rAnt, dias, top, ultimos] = await Promise.all([
+  const [rHoje, rOntem, rMes, rAnt, dias, top, ultimos, custos, custosAnt, sitCustos, fechamento] = await Promise.all([
     resumo(lojaId, hoje), resumo(lojaId, ontem), resumo(lojaId, mes), resumo(lojaId, ant),
     porDia(lojaId, mes), maisVendidos(lojaId, mes), ultimosPedidos(lojaId, 12),
+    custosMes(lojaId, mes), custosMes(lojaId, ant), situacaoCustos(lojaId), resultadoReal(lojaId, mes),
   ]);
+  // Sobra depois de tudo que o Mercado Livre cobra (antes do custo do produto).
+  const sobra = rMes.liquido - custos.ads.custo - custos.outras;
+  const sobraAnt = rAnt.liquido - custosAnt.ads.custo - custosAnt.outras;
   const rotAnt = mesCurto(ant);
   const pct = (v: number) => rMes.bruto ? `${((v / rMes.bruto) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "–";
 
@@ -181,6 +196,16 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
               style={{ width: `${Math.max(3, progresso * 100)}%` }} />
           </div>
           <p className="mt-2 text-xs text-nevoa/45">Só na primeira vez. Deixe esta tela aberta até chegar em 100%.</p>
+        </div>
+      )}
+
+      {(sitCustos?.adsErro || sitCustos?.faturamentoErro) && (
+        <div className="entra mb-6 space-y-1 rounded-xl border border-alerta/25 bg-alerta/[0.06] px-4 py-3 text-sm text-alerta">
+          {sitCustos.adsErro && <p>Ads: {sitCustos.adsErro}</p>}
+          {sitCustos.faturamentoErro && <p>Fatura: {sitCustos.faturamentoErro}</p>}
+          {/Reconectar/.test(`${sitCustos.adsErro}${sitCustos.faturamentoErro}`) && (
+            <form action={desconectarConta} className="pt-2"><button className="btn-contorno h-9 px-4 text-xs">Reconectar</button></form>
+          )}
         </div>
       )}
 
@@ -220,10 +245,10 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
 
           <Indicador i={2} rotulo={`Vendido · ${mesCurto(mes)}`} valor={rMes.bruto} icone={<IconeTendencia tamanho={16} />}
             detalhe={<Variacao atual={rMes.bruto} anterior={rAnt.bruto} rotulo={rotAnt} />} />
-          <Indicador i={3} rotulo="Líquido estimado" valor={rMes.liquido} negativo={rMes.liquido < 0} icone={<IconeBalanca tamanho={16} />}
+          <Indicador i={3} rotulo="Sobra depois do ML" valor={sobra} negativo={sobra < 0} icone={<IconeBalanca tamanho={16} />}
             detalhe={rMes.semFrete > 0
               ? <>calculando o frete de {rMes.semFrete.toLocaleString("pt-BR")} pedidos…</>
-              : <>{pct(rMes.liquido)} do vendido, depois de tarifas e frete</>} />
+              : <>{pct(sobra)} do vendido, depois de tarifas, frete, Ads e fatura · <Variacao atual={sobra} anterior={sobraAnt} rotulo={rotAnt} /></>} />
           <Indicador i={4} rotulo="Pedidos no mês" valor={rMes.pedidos} formato="inteiro" icone={<IconeLista tamanho={16} />}
             detalhe={<>{rMes.unidades.toLocaleString("pt-BR")} unidades · <Variacao atual={rMes.pedidos} anterior={rAnt.pedidos} rotulo={rotAnt} /></>} />
           <Indicador i={5} rotulo="Ticket médio" valor={rMes.ticket} icone={<IconeEtiqueta tamanho={16} />}
@@ -235,20 +260,26 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
             <GraficoDiario mes={mes} dias={dias} hoje={hoje} />
           </Cartao>
           <Cartao i={7} titulo="Para onde vai cada venda" sub={`Composição de ${mesCurto(mes)}`} icone={<IconeCaixa tamanho={16} />} className="lg:col-span-2">
-            <Composicao bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} liquido={rMes.liquido} semFrete={rMes.semFrete} />
+            <Composicao bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} ads={custos.ads.custo} outras={custos.outras} sobra={sobra} semFrete={rMes.semFrete} />
           </Cartao>
         </div>
 
+        <Cartao i={8} titulo="Lucro do mês" sub={`Do vendido ao que sobra · ${nomeMesTitulo(mes)}`} icone={<IconeBalanca tamanho={16} />}
+          acao={<StatusCustos sit={sitCustos} />}>
+          <Lucro bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} custos={custos} sobra={sobra}
+            fechamento={fechamento} mes={mes} semFrete={rMes.semFrete} />
+        </Cartao>
+
         <div className="grid items-start gap-6 lg:grid-cols-5">
-          <Cartao i={8} titulo="Mais vendidos" sub={`Por valor em ${mesCurto(mes)}`} icone={<IconeEtiqueta tamanho={16} />} className="lg:col-span-2">
+          <Cartao i={9} titulo="Mais vendidos" sub={`Por valor em ${mesCurto(mes)}`} icone={<IconeEtiqueta tamanho={16} />} className="lg:col-span-2">
             <Barras cor="entrada" vazio="Nenhuma venda neste mês." itens={top} />
           </Cartao>
-          <Cartao i={9} titulo="Últimos pedidos" sub="Os mais recentes primeiro" icone={<IconeLista tamanho={16} />} className="lg:col-span-3">
+          <Cartao i={10} titulo="Últimos pedidos" sub="Os mais recentes primeiro" icone={<IconeLista tamanho={16} />} className="lg:col-span-3">
             <Pedidos itens={ultimos} />
           </Cartao>
         </div>
 
-        <div className="entra text-[11px] text-nevoa/40" style={ordem(10)}>
+        <div className="entra text-[11px] text-nevoa/40" style={ordem(11)}>
           Vendido = valor dos produtos nos pedidos não cancelados. Tarifa = comissão do Mercado Livre; frete = o que a loja pagou de envio.
           Os saques do Mercado Pago continuam em Lançamentos; estes números não entram no financeiro para não contar duas vezes.{" "}
           <form action={desconectarConta} className="inline"><button className="link-sutil">Desconectar o Mercado Livre</button></form>
@@ -258,12 +289,16 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
   );
 }
 
-function Composicao({ bruto, tarifas, frete, liquido, semFrete }: { bruto: number; tarifas: number; frete: number; liquido: number; semFrete: number }) {
+function Composicao({ bruto, tarifas, frete, ads, outras, sobra, semFrete }: {
+  bruto: number; tarifas: number; frete: number; ads: number; outras: number; sobra: number; semFrete: number;
+}) {
   if (!bruto) return <p className="text-sm text-nevoa/60">Nenhuma venda neste mês.</p>;
   const partes = [
-    { rotulo: "Fica com a loja", valor: liquido, cor: "bg-gradient-to-r from-champanhe-escuro to-champanhe-claro" },
+    { rotulo: "Fica com a loja", valor: sobra, cor: "bg-gradient-to-r from-champanhe-escuro to-champanhe-claro" },
     { rotulo: "Tarifas do ML", valor: tarifas, cor: "bg-saida" },
-    { rotulo: "Frete", valor: frete, cor: "bg-saida/50" },
+    { rotulo: "Frete", valor: frete, cor: "bg-saida/60" },
+    { rotulo: "Publicidade (Ads)", valor: ads, cor: "bg-[#c2410c]" },
+    ...(outras > 0 ? [{ rotulo: "Outras cobranças", valor: outras, cor: "bg-saida/30" }] : []),
   ];
   return (
     <div>
@@ -290,10 +325,106 @@ function Composicao({ bruto, tarifas, frete, liquido, semFrete }: { bruto: numbe
       {semFrete > 0 && (
         <p className="mt-4 flex items-center gap-2 text-[11px] text-alerta/90">
           <i className="pulso size-1.5 rounded-full bg-alerta" />
-          Calculando o frete de {semFrete.toLocaleString("pt-BR")} pedido{semFrete === 1 ? "" : "s"}; o líquido ainda vai baixar um pouco.
+          Calculando o frete de {semFrete.toLocaleString("pt-BR")} pedido{semFrete === 1 ? "" : "s"}; a sobra ainda vai baixar um pouco.
         </p>
       )}
-      <p className="mt-4 border-t border-white/[0.06] pt-3 text-[11px] text-nevoa/45">Ainda sem o custo do produto: entra quando o estoque tiver o preço de compra.</p>
+      <p className="mt-4 border-t border-white/[0.06] pt-3 text-[11px] text-nevoa/45">Antes do custo do produto; veja o lucro completo logo abaixo.</p>
+    </div>
+  );
+}
+
+type Custos = Awaited<ReturnType<typeof custosMes>>;
+type SitCustos = Awaited<ReturnType<typeof situacaoCustos>>;
+
+function StatusCustos({ sit }: { sit: SitCustos }) {
+  if (!sit?.custosSync) return <span className="text-[11px] text-nevoa/45">lendo Ads e fatura…</span>;
+  const hora = sit.custosSync.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  return <span className="text-[11px] text-nevoa/45">Ads e fatura lidos às {hora} · a cada 10 min</span>;
+}
+
+function LinhaLucro({ rotulo, valor, bruto, detalhe, i, forte = false, menos = true }: {
+    bruto: number; rotulo: ReactNode; valor: number; detalhe?: ReactNode; i: number; forte?: boolean; menos?: boolean;
+  }) {
+  const pct = (v: number) => `${((v / bruto) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  return (
+    <li className={`entra-suave flex items-baseline justify-between gap-4 py-3 ${forte ? "border-t border-champanhe/20" : ""}`} style={ordem(i)}>
+      <div className="min-w-0">
+        <p className={forte ? "font-display text-xl text-champanhe-claro" : "text-sm"}>{rotulo}</p>
+        {detalhe && <p className="mt-0.5 text-xs text-nevoa/50">{detalhe}</p>}
+      </div>
+      <p className={`shrink-0 text-right tabular-nums ${forte ? `font-display text-2xl ${valor < 0 ? "text-negativo" : ""}` : "text-sm"}`}>
+        {menos && !forte && valor > 0 ? "− " : ""}{brl(Math.abs(valor) < 0.005 ? 0 : forte ? valor : Math.abs(valor))}
+        <span className="ml-2 inline-block w-12 text-xs text-nevoa/45">{pct(valor)}</span>
+      </p>
+    </li>
+  );
+}
+
+/** A conta do mês, linha a linha, do vendido ao lucro. */
+function Lucro({ bruto, tarifas, frete, custos, sobra, fechamento, mes, semFrete }: {
+  bruto: number; tarifas: number; frete: number; custos: Custos; sobra: number;
+  fechamento: Awaited<ReturnType<typeof resultadoReal>>; mes: string; semFrete: number;
+}) {
+  if (!bruto) return <p className="text-sm text-nevoa/60">Nenhuma venda neste mês.</p>;
+  const outras = custos.fatura.filter((l) => l.classe === "outra");
+  const roas = custos.ads.custo > 0 && custos.ads.receita > 0 ? custos.ads.receita / custos.ads.custo : null;
+  const produto = fechamento?.custoProdutos ?? 0, imposto = fechamento?.imposto ?? 0;
+  const lucro = sobra - produto - imposto;
+
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-5">
+      <ul className="divide-y divide-white/[0.04] lg:col-span-3">
+        <LinhaLucro bruto={bruto} i={0} rotulo="Vendido" valor={bruto} menos={false} detalhe="Pedidos não cancelados" />
+        <LinhaLucro bruto={bruto} i={1} rotulo="Tarifas de venda" valor={tarifas} detalhe="Comissão do Mercado Livre em cada pedido" />
+        <LinhaLucro bruto={bruto} i={2} rotulo="Frete" valor={frete}
+          detalhe={semFrete > 0 ? `Ainda calculando o frete de ${semFrete.toLocaleString("pt-BR")} pedidos` : "O que a loja pagou de envio"} />
+        <LinhaLucro bruto={bruto} i={3} rotulo="Publicidade (Ads)" valor={custos.ads.custo}
+          detalhe={custos.ads.fonte === "anuncios"
+            ? <>Product Ads{roas ? <> · cada R$ 1 em Ads trouxe {brl(roas)} em vendas</> : null}</>
+            : custos.ads.fonte === "fatura" ? "Da fatura do Mercado Livre (a API de Ads guarda só 90 dias)"
+            : "Sem dados de Ads neste mês"} />
+        <LinhaLucro bruto={bruto} i={4} rotulo="Outras cobranças do ML e Mercado Pago" valor={custos.outras}
+          detalhe={outras.length ? `${outras.length} linha${outras.length === 1 ? "" : "s"} da fatura (detalhe ao lado)` : "Nada além do que já está acima"} />
+        <LinhaLucro bruto={bruto} i={5} forte rotulo="Sobra depois do ML" valor={sobra} />
+        {fechamento ? (
+          <>
+            <LinhaLucro bruto={bruto} i={6} rotulo="Custo dos produtos" valor={produto} detalhe="Do fechamento do mês em Relatórios" />
+            <LinhaLucro bruto={bruto} i={7} rotulo="Impostos" valor={imposto} detalhe="Do fechamento do mês em Relatórios" />
+            <LinhaLucro bruto={bruto} i={8} forte rotulo="Lucro" valor={lucro} />
+          </>
+        ) : (
+          <li className="entra-suave py-3 text-xs text-nevoa/55" style={ordem(6)}>
+            Falta o custo dos produtos e os impostos para chegar ao lucro.{" "}
+            <Link href={`/relatorios?mes=${mes}`} className="link-sutil text-champanhe">Preencher o fechamento de {mesCurto(mes)} em Relatórios</Link>.
+          </li>
+        )}
+      </ul>
+
+      <div className="lg:col-span-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-nevoa/45">
+          Fatura do Mercado Livre{custos.faturaAberta && <span className="ml-2 rounded-full bg-alerta/10 px-2 py-0.5 text-alerta ring-1 ring-alerta/20">em aberto</span>}
+        </p>
+        {custos.fatura.length ? (
+          <ul className="mt-3 space-y-2 text-sm">
+            {custos.fatura.map((l) => (
+              <li key={`${l.grupo}${l.tipo}${l.rotulo}`} className={`flex items-baseline justify-between gap-3 ${l.classe === "outra" ? "" : "text-nevoa/45"}`}>
+                <span className="min-w-0">
+                  <span className="truncate">{l.rotulo}</span>
+                  <span className="ml-2 text-[10px] uppercase tracking-wider text-nevoa/40">
+                    {l.grupo === "MP" ? "Mercado Pago" : "ML"}{l.classe !== "outra" && " · já contado"}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums">{l.tipo === "bonus" ? "+ " : "− "}{brl(l.valor)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-3 text-sm text-nevoa/55">Fatura deste mês ainda não lida.</p>}
+        <p className="mt-4 text-[11px] text-nevoa/40">
+          Linhas “já contado” (tarifa de venda, frete e Ads) vêm dos pedidos e dos anúncios, por isso não são somadas de novo.
+          {custos.periodo?.de && custos.periodo?.ate && <> Período da fatura: {custos.periodo.de.split("-").reverse().join("/")} a {custos.periodo.ate.split("-").reverse().join("/")}.</>}
+        </p>
+      </div>
     </div>
   );
 }

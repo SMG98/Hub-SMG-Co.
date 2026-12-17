@@ -1,5 +1,5 @@
 {
-  "id": "9032bd56-5e6e-44e2-9739-9ad2b82cb666",
+  "id": "4c4a6609-c7e0-47a7-a29e-03c69dd9bc64",
   "prevId": "f076f61c-51f3-43cc-9d8f-ad84a023c16a",
   "version": "7",
   "dialect": "postgresql",
@@ -841,6 +841,94 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.ml_ads_dia": {
+      "name": "ml_ads_dia",
+      "schema": "",
+      "columns": {
+        "loja_id": {
+          "name": "loja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dia": {
+          "name": "dia",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "custo": {
+          "name": "custo",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receita": {
+          "name": "receita",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "cliques": {
+          "name": "cliques",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "impressoes": {
+          "name": "impressoes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ml_ads_dia_loja_id_lojas_id_fk": {
+          "name": "ml_ads_dia_loja_id_lojas_id_fk",
+          "tableFrom": "ml_ads_dia",
+          "tableTo": "lojas",
+          "columnsFrom": [
+            "loja_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ml_ads_dia_loja_id_dia_pk": {
+          "name": "ml_ads_dia_loja_id_dia_pk",
+          "columns": [
+            "loja_id",
+            "dia"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.ml_aplicativo": {
       "name": "ml_aplicativo",
       "schema": "",
@@ -882,6 +970,112 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ml_cobrancas": {
+      "name": "ml_cobrancas",
+      "schema": "",
+      "columns": {
+        "loja_id": {
+          "name": "loja_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mes": {
+          "name": "mes",
+          "type": "char(7)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grupo": {
+          "name": "grupo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rotulo": {
+          "name": "rotulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periodo_de": {
+          "name": "periodo_de",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "periodo_ate": {
+          "name": "periodo_ate",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "situacao": {
+          "name": "situacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ml_cobrancas_loja_id_lojas_id_fk": {
+          "name": "ml_cobrancas_loja_id_lojas_id_fk",
+          "tableFrom": "ml_cobrancas",
+          "tableTo": "lojas",
+          "columnsFrom": [
+            "loja_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ml_cobrancas_loja_id_mes_grupo_tipo_rotulo_pk": {
+          "name": "ml_cobrancas_loja_id_mes_grupo_tipo_rotulo_pk",
+          "columns": [
+            "loja_id",
+            "mes",
+            "grupo",
+            "tipo",
+            "rotulo"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -961,6 +1155,30 @@
         },
         "ultimo_erro": {
           "name": "ultimo_erro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custos_sync": {
+          "name": "custos_sync",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "advertiser_id": {
+          "name": "advertiser_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ads_erro": {
+          "name": "ads_erro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "faturamento_erro": {
+          "name": "faturamento_erro",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1651,100 +1869,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.saldos_caixa": {
-      "name": "saldos_caixa",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "loja_id": {
-          "name": "loja_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valor": {
-          "name": "valor",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "obs": {
-          "name": "obs",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "saldos_caixa_loja_data": {
-          "name": "saldos_caixa_loja_data",
-          "columns": [
-            {
-              "expression": "loja_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "data",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "saldos_caixa_loja_id_lojas_id_fk": {
-          "name": "saldos_caixa_loja_id_lojas_id_fk",
-          "tableFrom": "saldos_caixa",
-          "tableTo": "lojas",
-          "columnsFrom": [
-            "loja_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

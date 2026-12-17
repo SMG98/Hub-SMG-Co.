@@ -17,10 +17,12 @@ const AUTORIZAR = "https://auth.mercadolivre.com.br/authorization";
 /**
  * Endereço para onde o Mercado Livre manda a pessoa depois de autorizar. Precisa ser https
  * e igual ao cadastrado no aplicativo. Rodando no Mac (http://localhost) o HUB não recebe essa
- * volta sozinho, então usamos uma página qualquer e a pessoa cola o endereço no HUB.
+ * volta sozinho, então usamos uma página fixa e a pessoa cola o endereço no HUB.
+ * example.com (domínio reservado pela IANA) mantém o endereço com o código na barra;
+ * o Google não serve: redireciona na hora e o "code=" some.
  * Com o HUB num domínio próprio, defina ML_REDIRECT_URI=https://<domínio>/mercado-livre/retorno.
  */
-export const REDIRECT_URI = process.env.ML_REDIRECT_URI || "https://www.google.com.br/";
+export const REDIRECT_URI = process.env.ML_REDIRECT_URI || "https://example.com/";
 export const RETORNO_AUTOMATICO = REDIRECT_URI.endsWith("/mercado-livre/retorno");
 
 export class ErroMl extends Error {
@@ -98,6 +100,8 @@ export async function conectar(lojaId: string, code: string, buscarDesde: Date) 
   // Outra conta do ML na mesma loja: começa do zero para não misturar vendas.
   if (existente && existente.mlUserId !== String(t.user_id)) {
     await db.delete(schema.pedidosMl).where(eq(schema.pedidosMl.lojaId, lojaId));
+    await db.delete(schema.mlAdsDia).where(eq(schema.mlAdsDia.lojaId, lojaId));
+    await db.delete(schema.mlCobrancas).where(eq(schema.mlCobrancas.lojaId, lojaId));
     await db.delete(schema.mlContas).where(eq(schema.mlContas.lojaId, lojaId));
   }
 
@@ -108,6 +112,8 @@ export async function conectar(lojaId: string, code: string, buscarDesde: Date) 
     refreshToken: cifrar(t.refresh_token),
     expiraEm: new Date(Date.now() + t.expires_in * 1000),
     ultimoErro: null,
+    // Permissões podem ter mudado: relê Ads e faturamento na próxima rodada.
+    custosSync: null, advertiserId: null, adsErro: null, faturamentoErro: null,
   };
   await db.insert(schema.mlContas).values({ lojaId, buscarDesde, ...valores })
     .onConflictDoUpdate({ target: schema.mlContas.lojaId, set: valores });
@@ -153,11 +159,11 @@ export async function tokenValido(lojaId: string): Promise<string> {
 }
 
 /** GET na API do ML com o token da loja; tenta de novo se o ML pedir calma (429) ou falhar (5xx). */
-export async function getMl<T>(lojaId: string, caminho: string, tentativas = 3): Promise<T> {
+export async function getMl<T>(lojaId: string, caminho: string, tentativas = 3, cabecalhos: Record<string, string> = {}): Promise<T> {
   const token = await tokenValido(lojaId);
   for (let n = 1; ; n++) {
     const r = await fetch(`${API}${caminho}`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+      headers: { authorization: `Bearer ${token}`, accept: "application/json", ...cabecalhos },
       cache: "no-store",
     });
     if (r.ok) return r.json() as Promise<T>;
