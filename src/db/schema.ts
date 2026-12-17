@@ -302,6 +302,15 @@ export const mlContas = pgTable("ml_contas", {
   advertiserId: text("advertiser_id"),
   adsErro: text("ads_erro"),
   faturamentoErro: text("faturamento_erro"),
+  /**
+   * Faturas já lidas, por "AAAA-MM-01|ML" → situação na leitura (OPEN/CLOSED/VAZIA).
+   * Fechadas não são lidas de novo: o ML só libera 5 consultas de fatura por minuto.
+   */
+  faturaLidas: jsonb("fatura_lidas").$type<Record<string, string>>().default({}).notNull(),
+  /** Quando a fatura pode ser lida de novo (1 min se ainda falta mês, 10 min se não). */
+  faturaProxima: timestamp("fatura_proxima", { withTimezone: true }),
+  /** Faturas que ainda faltam ler (para a tela mostrar o progresso). */
+  faturaPendentes: integer("fatura_pendentes").default(0).notNull(),
   ...timestamps,
 });
 

@@ -267,7 +267,7 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
         <Cartao i={8} titulo="Lucro do mês" sub={`Do vendido ao que sobra · ${nomeMesTitulo(mes)}`} icone={<IconeBalanca tamanho={16} />}
           acao={<StatusCustos sit={sitCustos} />}>
           <Lucro bruto={rMes.bruto} tarifas={rMes.tarifas} frete={rMes.frete} custos={custos} sobra={sobra}
-            fechamento={fechamento} mes={mes} semFrete={rMes.semFrete} />
+            fechamento={fechamento} mes={mes} semFrete={rMes.semFrete} pendentes={sitCustos?.faturaPendentes ?? 0} />
         </Cartao>
 
         <div className="grid items-start gap-6 lg:grid-cols-5">
@@ -361,8 +361,8 @@ function LinhaLucro({ rotulo, valor, bruto, detalhe, i, forte = false, menos = t
 }
 
 /** A conta do mês, linha a linha, do vendido ao lucro. */
-function Lucro({ bruto, tarifas, frete, custos, sobra, fechamento, mes, semFrete }: {
-  bruto: number; tarifas: number; frete: number; custos: Custos; sobra: number;
+function Lucro({ bruto, tarifas, frete, custos, sobra, fechamento, mes, semFrete, pendentes }: {
+  bruto: number; tarifas: number; frete: number; custos: Custos; sobra: number; pendentes: number;
   fechamento: Awaited<ReturnType<typeof resultadoReal>>; mes: string; semFrete: number;
 }) {
   if (!bruto) return <p className="text-sm text-nevoa/60">Nenhuma venda neste mês.</p>;
@@ -420,6 +420,12 @@ function Lucro({ bruto, tarifas, frete, custos, sobra, fechamento, mes, semFrete
             ))}
           </ul>
         ) : <p className="mt-3 text-sm text-nevoa/55">Fatura deste mês ainda não lida.</p>}
+        {pendentes > 0 && (
+          <p className="mt-3 flex items-center gap-2 text-[11px] text-alerta/90">
+            <i className="pulso size-1.5 rounded-full bg-alerta" />
+            Lendo as faturas aos poucos (o Mercado Livre libera 5 consultas por minuto): faltam {pendentes}. Deixe a tela aberta.
+          </p>
+        )}
         <p className="mt-4 text-[11px] text-nevoa/40">
           Linhas “já contado” (tarifa de venda, frete e Ads) vêm dos pedidos e dos anúncios, por isso não são somadas de novo.
           {custos.periodo?.de && custos.periodo?.ate && <> Período da fatura: {custos.periodo.de.split("-").reverse().join("/")} a {custos.periodo.ate.split("-").reverse().join("/")}.</>}
