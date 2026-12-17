@@ -79,7 +79,7 @@ aplicativo no DevCenter do Mercado Livre, colar App ID e Chave secreta, autoriza
 - A chave secreta e os tokens ficam cifrados no banco (com a `SESSION_SECRET`).
 - Na primeira vez o HUB traz o histórico desde o mês mais antigo do financeiro (até 12 meses).
 - Com a tela aberta, busca o que mudou a cada 30 segundos (vendas novas, cancelamentos).
-- Rodando no Mac, o retorno da autorização vai para `https://www.google.com.br/` e a pessoa cola o
+- Rodando no Mac, o retorno da autorização vai para `https://example.com/` e a pessoa cola o
   endereço no HUB. Com o HUB num domínio https, use
   `ML_REDIRECT_URI=https://<domínio>/mercado-livre/retorno` no `.env` e o retorno fica automático.
 - Os números do ML não entram nos lançamentos (os saques do Mercado Pago já estão lá).

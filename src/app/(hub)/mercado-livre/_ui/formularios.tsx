@@ -54,7 +54,7 @@ export function FormularioRetorno() {
       <label className="block space-y-2">
         <span className={rotulo}>Endereço da página que abriu</span>
         <input name="endereco" autoComplete="off" required className="campo px-4 py-3 font-mono text-sm"
-          placeholder="https://www.google.com.br/?code=TG-…" />
+          placeholder="https://example.com/?code=TG-…" />
       </label>
       <Erro texto={estado.erro} />
       <button disabled={enviando} className="btn-primario h-12 px-6 text-sm">

@@ -111,6 +111,13 @@ function Autorizar({ erro, lojaNome }: { erro?: string; lojaNome: string }) {
           <form action={esquecerApp} className="inline"><button className="link-sutil text-xs text-nevoa/60">trocar</button></form></div>
         </Passo>
         <Passo n={2} i={2} titulo="Autorize o HUB">
+          {!RETORNO_AUTOMATICO && (
+            <div className="space-y-2 rounded-xl border border-champanhe/15 bg-champanhe/[0.04] px-4 py-3">
+              <p>Antes, confira no <a href="https://developers.mercadolivre.com.br/devcenter" target="_blank" rel="noreferrer" className="link-sutil text-champanhe">DevCenter</a>{" "}
+                que a {b("URI de redirect")} do aplicativo é exatamente esta (se não for, clique em editar, troque e salve):</p>
+              <Copiavel texto={REDIRECT_URI} />
+            </div>
+          )}
           <p>Abre a tela do Mercado Livre. Confira que é a conta da loja {b(lojaNome)} e clique em {b("Permitir")}.</p>
           <form action={autorizar}>
             <button className="btn-primario h-12 px-6 text-sm">Autorizar no Mercado Livre <IconeSeta tamanho={16} className="seta" /></button>
@@ -119,8 +126,9 @@ function Autorizar({ erro, lojaNome }: { erro?: string; lojaNome: string }) {
         {!RETORNO_AUTOMATICO && (
           <Passo n={3} i={3} titulo="Cole o endereço da página que abriu">
             <p>
-              Depois de permitir, o Mercado Livre abre a página do Google. Clique na barra de endereço lá em cima,
-              copie o endereço inteiro ({b("⌘C")}) e cole aqui ({b("⌘V")}). Ele tem um código que vale só alguns minutos.
+              Depois de permitir, abre uma página branca escrita {b("Example Domain")}. Ela é só um ponto de parada:
+              clique na barra de endereço lá em cima, copie o endereço inteiro ({b("⌘C")}) e cole aqui ({b("⌘V")}).
+              Ele termina com um código {b("code=TG-…")} que vale só alguns minutos.
             </p>
             <FormularioRetorno />
           </Passo>
