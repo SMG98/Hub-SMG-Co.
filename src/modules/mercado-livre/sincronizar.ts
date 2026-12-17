@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { ItemPedidoMl } from "@/db/schema";
 import { ErroMl, getMl } from "./conta";
+import { sincronizarCustos } from "./custos";
 
 /**
  * Copia os pedidos do Mercado Livre para o banco do HUB.
@@ -35,7 +36,7 @@ type PedidoApi = {
 };
 type Busca = { results: PedidoApi[]; paging: { total: number; offset: number; limit: number } };
 
-export type ResultadoSync = { novos: number; atualizados: number; pendente: boolean; lidos: number; erro?: string };
+export type ResultadoSync = { novos: number; atualizados: number; pendente: boolean; lidos: number; erro?: string; custos?: boolean };
 
 /** Formato de data que a busca de pedidos do ML aceita. */
 const dataMl = (d: Date) => d.toISOString().replace("Z", "-00:00");
@@ -151,7 +152,9 @@ async function executar(lojaId: string): Promise<ResultadoSync> {
     }
     await preencherFretes(lojaId, conta.mlUserId);
     await db.update(C).set({ ultimaSync: inicio, ultimoErro: null }).where(eq(C.lojaId, lojaId));
-    return { novos, atualizados, lidos, pendente: false };
+    // Ads e fatura: a cada 10 minutos. Erro aqui não derruba a leitura das vendas.
+    const custos = await sincronizarCustos(lojaId).catch(() => false);
+    return { novos, atualizados, lidos, pendente: false, custos };
   } catch (e) {
     const erro = e instanceof Error ? e.message : String(e);
     await db.update(C).set({ ultimoErro: erro }).where(eq(C.lojaId, lojaId));

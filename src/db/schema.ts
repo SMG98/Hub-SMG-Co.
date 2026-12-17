@@ -296,8 +296,54 @@ export const mlContas = pgTable("ml_contas", {
   /** Início da última sincronização que terminou bem. */
   ultimaSync: timestamp("ultima_sync", { withTimezone: true }),
   ultimoErro: text("ultimo_erro"),
+  /** Última leitura das despesas (Ads e faturamento), feita a cada 10 minutos. */
+  custosSync: timestamp("custos_sync", { withTimezone: true }),
+  /** Anunciante do Product Ads; "" = a conta não anuncia. */
+  advertiserId: text("advertiser_id"),
+  adsErro: text("ads_erro"),
+  faturamentoErro: text("faturamento_erro"),
   ...timestamps,
 });
+
+/** Custo de Ads (Product Ads) por dia, lido da API de publicidade (últimos 90 dias). */
+export const mlAdsDia = pgTable(
+  "ml_ads_dia",
+  {
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    dia: date("dia").notNull(),
+    custo: numeric("custo", { precision: 14, scale: 2 }).notNull(),
+    /** Vendas atribuídas aos anúncios (total_amount). */
+    receita: numeric("receita", { precision: 14, scale: 2 }).default("0").notNull(),
+    cliques: integer("cliques").default(0).notNull(),
+    impressoes: integer("impressoes").default(0).notNull(),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.lojaId, t.dia] })],
+);
+
+/**
+ * Cobranças e bônus da fatura mensal do Mercado Livre (grupo ML) e do Mercado Pago (grupo MP),
+ * como aparecem no resumo da fatura. Reescritas a cada leitura do mês.
+ */
+export const mlCobrancas = pgTable(
+  "ml_cobrancas",
+  {
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    /** Mês da fatura (AAAA-MM, da chave do período). */
+    mes: char("mes", { length: 7 }).notNull(),
+    grupo: text("grupo").notNull(),
+    /** cobranca | bonus */
+    tipo: text("tipo").notNull(),
+    rotulo: text("rotulo").notNull(),
+    valor: numeric("valor", { precision: 14, scale: 2 }).notNull(),
+    periodoDe: date("periodo_de"),
+    periodoAte: date("periodo_ate"),
+    /** OPEN = fatura ainda acumulando. */
+    situacao: text("situacao"),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.lojaId, t.mes, t.grupo, t.tipo, t.rotulo] })],
+);
 
 /** Pedidos (vendas) do Mercado Livre, copiados da API e atualizados a cada sincronização. */
 export const pedidosMl = pgTable(
