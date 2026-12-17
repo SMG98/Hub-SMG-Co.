@@ -114,6 +114,7 @@ export async function conectar(lojaId: string, code: string, buscarDesde: Date) 
     ultimoErro: null,
     // Permissões podem ter mudado: relê Ads e faturamento na próxima rodada.
     custosSync: null, advertiserId: null, adsErro: null, faturamentoErro: null,
+    faturaLidas: {}, faturaProxima: null,
   };
   await db.insert(schema.mlContas).values({ lojaId, buscarDesde, ...valores })
     .onConflictDoUpdate({ target: schema.mlContas.lojaId, set: valores });
