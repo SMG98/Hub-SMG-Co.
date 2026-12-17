@@ -100,6 +100,8 @@ export async function conectar(lojaId: string, code: string, buscarDesde: Date) 
   // Outra conta do ML na mesma loja: começa do zero para não misturar vendas.
   if (existente && existente.mlUserId !== String(t.user_id)) {
     await db.delete(schema.pedidosMl).where(eq(schema.pedidosMl.lojaId, lojaId));
+    await db.delete(schema.mlAdsDia).where(eq(schema.mlAdsDia.lojaId, lojaId));
+    await db.delete(schema.mlCobrancas).where(eq(schema.mlCobrancas.lojaId, lojaId));
     await db.delete(schema.mlContas).where(eq(schema.mlContas.lojaId, lojaId));
   }
 
@@ -110,6 +112,8 @@ export async function conectar(lojaId: string, code: string, buscarDesde: Date) 
     refreshToken: cifrar(t.refresh_token),
     expiraEm: new Date(Date.now() + t.expires_in * 1000),
     ultimoErro: null,
+    // Permissões podem ter mudado: relê Ads e faturamento na próxima rodada.
+    custosSync: null, advertiserId: null, adsErro: null, faturamentoErro: null,
   };
   await db.insert(schema.mlContas).values({ lojaId, buscarDesde, ...valores })
     .onConflictDoUpdate({ target: schema.mlContas.lojaId, set: valores });
@@ -155,11 +159,11 @@ export async function tokenValido(lojaId: string): Promise<string> {
 }
 
 /** GET na API do ML com o token da loja; tenta de novo se o ML pedir calma (429) ou falhar (5xx). */
-export async function getMl<T>(lojaId: string, caminho: string, tentativas = 3): Promise<T> {
+export async function getMl<T>(lojaId: string, caminho: string, tentativas = 3, cabecalhos: Record<string, string> = {}): Promise<T> {
   const token = await tokenValido(lojaId);
   for (let n = 1; ; n++) {
     const r = await fetch(`${API}${caminho}`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+      headers: { authorization: `Bearer ${token}`, accept: "application/json", ...cabecalhos },
       cache: "no-store",
     });
     if (r.ok) return r.json() as Promise<T>;
