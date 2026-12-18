@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual, opcoesDeFiltro } from "@/modules/financeiro/consultas";
-import { criarLancamento, MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
+import { criarLancamento, darBaixa, MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
 import { criarRecorrencia, dadosParaLancar, hojeBR, ultimoMesParcela } from "@/modules/financeiro/recorrencias";
 
 export type EstadoLancamento = {
@@ -184,4 +184,28 @@ export async function salvarRecorrente(anterior: EstadoNovaRecorrente, form: For
   }
   refresh();
   return { salvos: (anterior.salvos ?? 0) + 1, resumo: `${descricao} cadastrada.` };
+}
+
+export type EstadoBaixa = { erro?: string; ok?: string };
+
+/** Marca uma conta "a pagar" como paga, na data informada (padrão: hoje). */
+export async function pagarConta(_: EstadoBaixa, form: FormData): Promise<EstadoBaixa> {
+  await usuarioAtual();
+  const loja = await lojaAtual();
+  if (!loja) return { erro: "Nenhuma loja cadastrada." };
+  const id = String(form.get("id") ?? "");
+  const data = String(form.get("data") ?? "").trim() || hojeBR();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { erro: "Não achei essa conta." };
+  if (!dataValida(data)) return { erro: "Escolha a data em que foi paga." };
+  if (data > hojeBR()) return { erro: "A data do pagamento não pode ser no futuro." };
+  try {
+    const row = await darBaixa(loja.id, id, data);
+    if (!row) return { erro: "Não achei essa conta." };
+  } catch (e) {
+    if (e instanceof MesFechadoError) return { erro: e.message };
+    console.error(e);
+    return { erro: "Não consegui dar baixa agora. Tente de novo em alguns segundos." };
+  }
+  refresh();
+  return { ok: "Pago" };
 }

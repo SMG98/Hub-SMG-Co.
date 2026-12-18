@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 
@@ -141,6 +141,8 @@ export type FiltrosLancamentos = {
   canalId?: string;
   contaId?: string;
   fornecedorId?: string;
+  /** Só lançamentos ligados a algum fornecedor. */
+  comFornecedor?: boolean;
   busca?: string;
 };
 
@@ -154,6 +156,7 @@ export async function listarLancamentos(lojaId: string, f: FiltrosLancamentos = 
   if (f.canalId) conds.push(eq(L.canalId, f.canalId));
   if (f.contaId) conds.push(eq(L.contaId, f.contaId));
   if (f.fornecedorId) conds.push(eq(L.fornecedorId, f.fornecedorId));
+  if (f.comFornecedor) conds.push(isNotNull(L.fornecedorId));
   if (f.busca) {
     const termo = `%${f.busca.replace(/[%_\\]/g, "\\$&")}%`;
     conds.push(or(
@@ -181,6 +184,7 @@ export async function listarLancamentos(lojaId: string, f: FiltrosLancamentos = 
       conta: contas.nome,
       meio: meiosPagamento.nome,
       fornecedor: fornecedores.nome,
+      fornecedorId: L.fornecedorId,
       refs: sql<string | null>`(
         select string_agg(p.ref, ', ' order by p.ref)
         from ${schema.lancamentoProdutos} lp join ${schema.produtos} p on p.id = lp.produto_id

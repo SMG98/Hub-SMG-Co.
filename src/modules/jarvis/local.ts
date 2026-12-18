@@ -121,6 +121,7 @@ const PAGINAS: [RegExp, string][] = [
   [/(relatorio)/, "/relatorios"],
   [/(lancamento)/, "/lancamentos"],
   [/(mes a mes|meses|mes por mes)/, "/meses"],
+  [/(fornecedor)/, "/fornecedores"],
   [/(cadastro)/, "/cadastros"],
   [/(mercado livre|\bml\b)/, "/mercado-livre"],
   [/(inicio|painel|tela inicial|pagina inicial|home|comeco)/, "/"],
@@ -197,13 +198,13 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
 
   // Só "abra a tela X".
   const pagina = PAGINAS.find(([r]) => r.test(t))?.[1];
-  if (quer && pagina && (!intencao || /(relatorio|lancamento|cadastro|tela|pagina|mes a mes)/.test(t) || intencao === "mercado_livre" || intencao === "recorrentes")) {
-    const abrir = pagina === "/cadastros" || pagina === "/" && !periodo.mes ? pagina : comMes(pagina, periodo.mes);
+  if (quer && pagina && (!intencao || /(relatorio|lancamento|cadastro|tela|pagina|mes a mes)/.test(t) || intencao === "mercado_livre" || intencao === "recorrentes" || (intencao === "fornecedores" && !fornecedor))) {
+    const abrir = pagina === "/cadastros" || pagina === "/fornecedores" || pagina === "/" && !periodo.mes ? pagina : comMes(pagina, periodo.mes);
     const nomes: Record<string, string> = {
       "/": "o painel inicial", "/lancamentos": "os lançamentos", "/lancamentos?aba=recorrentes": "as despesas recorrentes",
-      "/meses": "o mês a mês", "/relatorios": "o relatório", "/cadastros": "os cadastros", "/mercado-livre": "as vendas do Mercado Livre",
+      "/meses": "o mês a mês", "/relatorios": "o relatório", "/cadastros": "os cadastros", "/mercado-livre": "as vendas do Mercado Livre", "/fornecedores": "os fornecedores",
     };
-    return { resposta: `Pronto, abri ${nomes[pagina]}${periodo.mes && pagina !== "/cadastros" ? ` de ${nomeMes(periodo.mes)}` : ""}.`, abrir };
+    return { resposta: `Pronto, abri ${nomes[pagina]}${periodo.mes && pagina !== "/cadastros" && pagina !== "/fornecedores" ? ` de ${nomeMes(periodo.mes)}` : ""}.`, abrir };
   }
 
   if (!intencao) {
@@ -304,11 +305,15 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
       const soma = new Map<string, number>();
       for (const l of lancs) if (l.fornecedor) soma.set(l.fornecedor, (soma.get(l.fornecedor) ?? 0) + l.valor);
       const top = [...soma].sort((a, b) => b[1] - a[1]).slice(0, 4);
-      if (!top.length) return { resposta: `Não há pagamentos a fornecedores ${noMes}.${avisoMes}` };
+      // O que ainda está a pagar a fornecedores (todos os meses).
+      const abertos = await listarLancamentos(loja.id, { comFornecedor: true, tipo: "saida", status: "pendente" });
+      const devendo = abertos.reduce((s, l) => s + l.valor, 0);
+      const aPagar = devendo ? ` Ainda há ${brl(devendo)} a pagar a fornecedores, em ${abertos.length} ${abertos.length === 1 ? "conta" : "contas"}.` : "";
+      if (!top.length) return { resposta: `Não há pagamentos a fornecedores ${noMes}.${aPagar}${avisoMes}`, abrir: ver("/fornecedores") };
       const total = [...soma.values()].reduce((s, v) => s + v, 0);
       return {
-        resposta: `${cap(noMes)} você pagou ${brl(total)} a fornecedores. ${top.length === 1 ? "O fornecedor foi" : "Os maiores foram"} ${lista(top.map(([n, v]) => `${n.split("|")[0].trim()} com ${brl(v)}`))}.${avisoMes}`,
-        abrir: ver(comMes("/relatorios", mes)),
+        resposta: `${cap(noMes)} você pagou ${brl(total)} a fornecedores. ${top.length === 1 ? "O fornecedor foi" : "Os maiores foram"} ${lista(top.map(([n, v]) => `${n.split("|")[0].trim()} com ${brl(v)}`))}.${aPagar}${avisoMes}`,
+        abrir: ver("/fornecedores"),
       };
     }
 
@@ -421,7 +426,7 @@ export async function responderLocal(loja: Loja, pergunta: string, historico: Tu
     const ultimo = pagos[0];
     return {
       resposta: `${cap(noMes)} você pagou ${brl(total)} para ${nome}, em ${pagos.length} ${pagos.length === 1 ? "pagamento" : "pagamentos"}.${ultimo ? ` O último foi em ${dataCurta(ultimo.data)}, de ${brl(ultimo.valor)}.` : ""}${pend ? ` Ainda há ${brl(pend)} pendente.` : ""}${avisoMes}`,
-      abrir: ver(comMes(`/lancamentos?fornecedor=${f.id}`, periodo.todo ? undefined : mes)),
+      abrir: ver(`/fornecedores?f=${f.id}`),
     };
   }
 
