@@ -43,6 +43,13 @@
       "when": 1797535068493,
       "tag": "0005_despesas_mercado_livre",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797626000871,
+      "tag": "0006_shopee",
+      "breakpoints": true
     }
   ]
 }

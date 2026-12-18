@@ -1,21 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { IconeAtualizar } from "../../../_ui/icones";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconeAtualizar } from "../../_ui/icones";
 
 const INTERVALO = 30_000;
 
 type Resposta = { novos: number; atualizados: number; pendente: boolean; lidos: number; erro?: string; custos?: boolean };
 
+export type FonteAoVivo = { url: string; nome: string };
+
 /**
  * Mantém os números em tempo real: a cada 30 segundos pede ao servidor para buscar
- * no Mercado Livre o que mudou e, se veio algo, redesenha a página.
+ * nos canais conectados (Mercado Livre, Shopee) o que mudou e, se veio algo, redesenha a página.
  * Na carga inicial, emenda um lote no outro até trazer todo o histórico.
  * Com a aba escondida, para (e retoma ao voltar).
  */
-export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
+export function AoVivo({ ultimaSync, fontes: recebidas }: { ultimaSync: string | null; fontes: FonteAoVivo[] }) {
   const router = useRouter();
+  // A lista chega nova a cada refresh da página; pelo conteúdo, o relógio de 30s não reinicia.
+  const chave = JSON.stringify(recebidas);
+  const fontes = useMemo(() => JSON.parse(chave) as FonteAoVivo[], [chave]);
   const [rodando, setRodando] = useState(false);
   const [quando, setQuando] = useState<number | null>(ultimaSync ? Date.parse(ultimaSync) : null);
   // Começa igual ao servidor (evita diferença na hidratação); o relógio anda depois.
@@ -29,17 +34,22 @@ export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
     ocupado.current = true;
     setRodando(true);
     try {
-      for (let lote = 0; lote < 200; lote++) {
-        const r = await fetch("/mercado-livre/sincronizar", { method: "POST" });
-        if (r.status === 401) { router.push("/login"); return; }
-        const d: Resposta = await r.json();
-        setErro(d.erro ?? null);
-        if (d.novos || d.atualizados || d.custos) {
-          if (d.novos) setNovidade((n) => n + d.novos);
-          router.refresh();
+      // Os canais andam em paralelo; cada um emenda os lotes da própria carga inicial.
+      const erros = await Promise.all(fontes.map(async ({ url, nome }) => {
+        for (let lote = 0; lote < 200; lote++) {
+          const r = await fetch(url, { method: "POST" });
+          if (r.status === 401) { router.push("/login"); return null; }
+          const d: Resposta = await r.json();
+          if (d.novos || d.atualizados || d.custos) {
+            if (d.novos) setNovidade((n) => n + d.novos);
+            router.refresh();
+          }
+          if (d.erro) return fontes.length > 1 ? `${nome}: ${d.erro}` : d.erro;
+          if (!d.pendente) break;
         }
-        if (!d.pendente || d.erro) break;
-      }
+        return null;
+      }));
+      setErro(erros.filter(Boolean).join(" · ") || null);
       setQuando(Date.now());
     } catch {
       setErro("Sem conexão com o servidor do HUB.");
@@ -47,7 +57,7 @@ export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
       ocupado.current = false;
       setRodando(false);
     }
-  }, [router]);
+  }, [router, fontes]);
 
   useEffect(() => {
     const primeira = setTimeout(() => void sincronizar(), 0);
@@ -65,7 +75,7 @@ export function AoVivo({ ultimaSync }: { ultimaSync: string | null }) {
   }, [novidade]);
 
   const seg = quando ? Math.max(0, Math.round((agora - quando) / 1000)) : null;
-  const texto = rodando ? "Buscando no Mercado Livre…"
+  const texto = rodando ? (fontes.length === 1 ? `Buscando ${fontes[0].nome === "Shopee" ? "na" : "no"} ${fontes[0].nome}…` : "Buscando nos canais…")
     : seg === null ? "Aguardando a primeira leitura"
     : seg < 5 ? "Atualizado agora"
     : seg < 60 ? `Atualizado há ${seg}s`

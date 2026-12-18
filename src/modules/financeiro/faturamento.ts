@@ -6,13 +6,13 @@ import { db, schema } from "@/db";
  * Faturamento da loja somando todos os canais de venda.
  *
  * Cada canal entra de um de dois jeitos:
- * - **Ao vivo**: o canal tem integração (hoje, o Mercado Livre) e o HUB lê as vendas direto dele.
+ * - **Ao vivo**: o canal tem integração (hoje, Mercado Livre e Shopee) e o HUB lê as vendas direto dele.
  *   Nos meses que a integração cobre, o valor vendido no canal substitui as entradas lançadas
  *   para ele (o saque do Mercado Pago, por exemplo), para não contar a mesma venda duas vezes.
  * - **Pelos lançamentos**: canais sem integração, e os meses que a integração não cobre,
  *   continuam vindo das entradas lançadas no HUB.
  *
- * Para ligar um canal novo (Shopee, TikTok, Shein...), basta escrever uma `FonteAoVivo`
+ * Para ligar um canal novo (TikTok, Shein...), basta escrever uma `FonteAoVivo`
  * para ele e colocá-la em `FONTES`. O nome do canal tem que bater com o do cadastro de canais.
  */
 
@@ -28,14 +28,30 @@ export type MesAoVivo = {
 type FonteAoVivo = {
   /** Nome do canal como está em Cadastros › Canais. */
   canal: string;
+  /** Tela do canal no HUB. */
+  pagina: string;
   /** Meses (AAAA-MM) que a integração cobre por inteiro, com as vendas de cada um. */
   meses: (lojaId: string) => Promise<Map<string, MesAoVivo>>;
 };
+
+/** Mês (AAAA-MM) de uma data no horário de Brasília. */
+const mesDe = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+
+/**
+ * A carga inicial lê as vendas em ordem de data a partir de `buscarDesde`. Enquanto ela não termina,
+ * só os meses antes do ponto em que parou estão completos.
+ */
+function mesesCompletos(c: { buscarDesde: Date; cargaCursor: Date | null; cargaConcluida: boolean }) {
+  const primeiro = mesDe(c.buscarDesde);
+  const limite = c.cargaConcluida ? null : c.cargaCursor ? mesDe(c.cargaCursor) : primeiro;
+  return (mes: string) => mes >= primeiro && (limite === null || mes < limite);
+}
 
 // -------------------------------------------------------- Mercado Livre ---
 
 const mercadoLivre: FonteAoVivo = {
   canal: "Mercado Livre",
+  pagina: "/mercado-livre",
   async meses(lojaId) {
     const C = schema.mlContas, P = schema.pedidosMl;
     const [conta] = await db.select({ buscarDesde: C.buscarDesde, cargaCursor: C.cargaCursor, cargaConcluida: C.cargaConcluida })
@@ -51,13 +67,36 @@ const mercadoLivre: FonteAoVivo = {
       descontos: sql<string>`coalesce(sum(${P.tarifa} + coalesce(${P.frete},0)) filter (where ${valida}),0)`,
     }).from(P).where(eq(P.lojaId, lojaId)).groupBy(mesSP);
 
-    // A carga lê as vendas em ordem de data a partir de `buscarDesde`. Enquanto ela não termina,
-    // só os meses antes do ponto em que parou estão completos.
-    const mesDe = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
-    const primeiro = mesDe(conta.buscarDesde);
-    const limite = conta.cargaConcluida ? null : conta.cargaCursor ? mesDe(conta.cargaCursor) : primeiro;
-    const cobre = (mes: string) => mes >= primeiro && (limite === null || mes < limite);
+    const cobre = mesesCompletos(conta);
+    return new Map(rows.filter((r) => cobre(r.mes)).map((r) => [r.mes, {
+      bruto: Number(r.bruto), pedidos: Number(r.pedidos), descontos: Number(r.descontos),
+    }]));
+  },
+};
 
+// ---------------------------------------------------------------- Shopee ---
+
+const shopee: FonteAoVivo = {
+  canal: "Shopee",
+  pagina: "/shopee",
+  async meses(lojaId) {
+    const C = schema.shopeeContas, P = schema.pedidosShopee;
+    const [conta] = await db.select({ buscarDesde: C.buscarDesde, cargaCursor: C.cargaCursor, cargaConcluida: C.cargaConcluida })
+      .from(C).where(eq(C.lojaId, lojaId));
+    if (!conta) return new Map();
+
+    const mesSP = sql<string>`to_char(${P.criadoShopee} at time zone 'America/Sao_Paulo', 'YYYY-MM')`;
+    const valida = sql`${P.status} not in ('UNPAID', 'CANCELLED')`;
+    const rows = await db.select({
+      mes: mesSP,
+      bruto: sql<string>`coalesce(sum(${P.total}) filter (where ${valida}),0)`,
+      pedidos: sql<number>`count(*) filter (where ${valida})::int`,
+      // O que a Shopee segura (comissão, taxas, frete, cupons da loja) = vendido − repasse.
+      // Pedidos com o repasse ainda não lido entram sem desconto até a próxima leitura.
+      descontos: sql<string>`coalesce(sum(${P.total} - ${P.repasse}) filter (where ${valida} and ${P.repasse} is not null),0)`,
+    }).from(P).where(eq(P.lojaId, lojaId)).groupBy(mesSP);
+
+    const cobre = mesesCompletos(conta);
     return new Map(rows.filter((r) => cobre(r.mes)).map((r) => [r.mes, {
       bruto: Number(r.bruto), pedidos: Number(r.pedidos), descontos: Number(r.descontos),
     }]));
@@ -65,7 +104,7 @@ const mercadoLivre: FonteAoVivo = {
 };
 
 /** Canais com integração. Novos canais entram aqui. */
-const FONTES: FonteAoVivo[] = [mercadoLivre];
+const FONTES: FonteAoVivo[] = [mercadoLivre, shopee];
 
 // ------------------------------------------------------------- Soma ---
 
@@ -77,13 +116,15 @@ export type CanalNoMes = {
   /** Lançamentos (canal manual) ou pedidos (canal ao vivo). */
   qtd: number;
   aoVivo: boolean;
+  /** Tela do canal ao vivo no HUB. */
+  pagina?: string;
 };
 
 export type FaturamentoDoMes = {
   mes: string;
   /** Soma de todos os canais. */
   total: number;
-  /** Descontado pelos canais ao vivo antes do repasse (tarifas e frete do ML). */
+  /** Descontado pelos canais ao vivo antes do repasse (tarifas, frete e taxas do ML e da Shopee). */
   descontos: number;
   canais: CanalNoMes[];
 };
@@ -122,7 +163,7 @@ export async function faturamentoPorMes(lojaId: string): Promise<FaturamentoDoMe
     for (const [mes, v] of meses) {
       if (v.bruto <= 0) continue;
       const m = doMes(mes);
-      m.canais.push({ id: idDoCanal.get(chave(fonte.canal)) ?? null, nome: fonte.canal, total: v.bruto, qtd: v.pedidos, aoVivo: true });
+      m.canais.push({ id: idDoCanal.get(chave(fonte.canal)) ?? null, nome: fonte.canal, total: v.bruto, qtd: v.pedidos, aoVivo: true, pagina: fonte.pagina });
       m.descontos += v.descontos;
     }
   }

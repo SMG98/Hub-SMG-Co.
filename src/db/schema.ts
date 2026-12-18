@@ -380,3 +380,92 @@ export type ItemPedidoMl = {
   id: string; titulo: string; sku: string | null; variacao: string | null;
   qtd: number; preco: number; tarifa: number;
 };
+
+// ---------------------------------------------------------------- Shopee ---
+
+/** Aplicativo do HUB na Shopee Open Platform (um só). A Partner Key fica cifrada. */
+export const shopeeAplicativo = pgTable("shopee_aplicativo", {
+  id: integer("id").primaryKey().default(1),
+  partnerId: text("partner_id").notNull(),
+  partnerKey: text("partner_key_cifrada").notNull(),
+  ...timestamps,
+});
+
+/** Loja da Shopee ligada a uma loja do HUB, com os tokens (cifrados) e o estado da sincronização. */
+export const shopeeContas = pgTable("shopee_contas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  lojaId: uuid("loja_id").references(() => lojas.id).notNull().unique(),
+  shopId: text("shop_id").notNull(),
+  nome: text("nome"),
+  accessToken: text("access_token_cifrado").notNull(),
+  refreshToken: text("refresh_token_cifrado").notNull(),
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+  /** Até quando a loja autorizou o HUB (a Shopee pede de novo depois disso). */
+  autorizacaoAte: timestamp("autorizacao_ate", { withTimezone: true }),
+  /** Primeira venda que o HUB busca (data de criação do pedido). */
+  buscarDesde: timestamp("buscar_desde", { withTimezone: true }).notNull(),
+  /** Carga inicial: até onde já foi (fim da última janela lida). */
+  cargaCursor: timestamp("carga_cursor", { withTimezone: true }),
+  cargaConcluida: boolean("carga_concluida").default(false).notNull(),
+  /** Início da última sincronização que terminou bem. */
+  ultimaSync: timestamp("ultima_sync", { withTimezone: true }),
+  ultimoErro: text("ultimo_erro"),
+  /** Última leitura dos Ads (a cada 10 minutos). */
+  adsSync: timestamp("ads_sync", { withTimezone: true }),
+  adsErro: text("ads_erro"),
+  ...timestamps,
+});
+
+/** Custo de Ads da Shopee por dia (anúncios de busca e descoberta, todos somados). */
+export const shopeeAdsDia = pgTable(
+  "shopee_ads_dia",
+  {
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    dia: date("dia").notNull(),
+    custo: numeric("custo", { precision: 14, scale: 2 }).notNull(),
+    /** Vendas atribuídas aos anúncios (broad_gmv). */
+    receita: numeric("receita", { precision: 14, scale: 2 }).default("0").notNull(),
+    cliques: integer("cliques").default(0).notNull(),
+    impressoes: integer("impressoes").default(0).notNull(),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.lojaId, t.dia] })],
+);
+
+/** Pedidos (vendas) da Shopee, copiados da API e atualizados a cada sincronização. */
+export const pedidosShopee = pgTable(
+  "pedidos_shopee",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lojaId: uuid("loja_id").references(() => lojas.id).notNull(),
+    orderSn: text("order_sn").notNull(),
+    criadoShopee: timestamp("criado_shopee", { withTimezone: true }).notNull(),
+    atualizadoShopee: timestamp("atualizado_shopee", { withTimezone: true }),
+    /** UNPAID, READY_TO_SHIP, SHIPPED, COMPLETED, CANCELLED... (status da Shopee). */
+    status: text("status").notNull(),
+    /** Valor dos produtos com o desconto da loja (soma dos itens). */
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    /** O que o comprador pagou (com frete e cupons). */
+    pagoComprador: numeric("pago_comprador", { precision: 14, scale: 2 }),
+    unidades: integer("unidades").default(0).notNull(),
+    /** [{ id, titulo, sku, variacao, qtd, preco }] */
+    itens: jsonb("itens").$type<ItemPedidoShopee[]>().notNull(),
+    comprador: text("comprador"),
+    /** O que a Shopee repassa para a loja (escrow_amount); nulo = ainda não consultado. */
+    repasse: numeric("repasse", { precision: 14, scale: 2 }),
+    /** Comissão + taxa de serviço + taxa de transação + afiliados. */
+    tarifa: numeric("tarifa", { precision: 14, scale: 2 }),
+    repasseLidoEm: timestamp("repasse_lido_em", { withTimezone: true }),
+    /** Lido com o pedido concluído: o valor não muda mais. */
+    repasseFinal: boolean("repasse_final").default(false).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("pedidos_shopee_loja_pedido").on(t.lojaId, t.orderSn),
+    index("pedidos_shopee_loja_criado").on(t.lojaId, t.criadoShopee),
+  ],
+);
+
+export type ItemPedidoShopee = {
+  id: string; titulo: string; sku: string | null; variacao: string | null; qtd: number; preco: number;
+};

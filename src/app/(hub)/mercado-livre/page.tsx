@@ -12,7 +12,7 @@ import { contexto } from "../_ui/contexto";
 import { escolherMes } from "../_ui/mes";
 import { SeletorMes } from "../_ui/seletor-mes";
 import { autorizar, desconectarConta, esquecerApp } from "./actions";
-import { AoVivo } from "./_ui/ao-vivo";
+import { AoVivo } from "../_ui/ao-vivo";
 import { Copiavel, FormularioApp, FormularioRetorno } from "./_ui/formularios";
 import { GraficoDiario } from "./_ui/grafico-diario";
 import { custosMes, situacaoCustos } from "@/modules/mercado-livre/custos";
@@ -179,7 +179,7 @@ async function Painel({ lojaId, lojaNome, conta, mesPedido }: { lojaId: string; 
       <Titulo titulo="Mercado" destaque="Livre" sobretitulo={<>{lojaNome} · {conta.apelido ?? `conta ${conta.mlUserId}`}</>}
         sub={<>Vendas lidas direto do Mercado Livre. Os números se atualizam sozinhos enquanto esta tela está aberta.</>}>
         <div className="flex flex-col items-end gap-3">
-          <AoVivo ultimaSync={conta.ultimaSync?.toISOString() ?? null} />
+          <AoVivo ultimaSync={conta.ultimaSync?.toISOString() ?? null} fontes={[{ url: "/mercado-livre/sincronizar", nome: "Mercado Livre" }]} />
           <SeletorMes meses={meses} atual={mes} base="/mercado-livre" />
         </div>
       </Titulo>
