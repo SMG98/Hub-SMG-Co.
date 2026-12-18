@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { brl } from "@/lib/formato";
 
-export type ItemBarra = { nome: string; total: number; qtd: number; href?: string };
+export type ItemBarra = { nome: string; total: number; qtd: number; href?: string; selo?: string; unidade?: string };
 
 /** Ranking em barras horizontais (uma cor só: é tamanho, não identidade). */
 export function Barras({ itens, cor = "saida", vazio = "Nada no período." }: {
@@ -22,6 +22,11 @@ export function Barras({ itens, cor = "saida", vazio = "Nada no período." }: {
               <span className="flex min-w-0 items-baseline gap-3">
                 <span className="w-5 shrink-0 text-[10px] tabular-nums text-nevoa/35">{String(n + 1).padStart(2, "0")}</span>
                 <span className="truncate transition-colors group-hover:text-champanhe-claro">{i.nome}</span>
+                {i.selo && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-entrada/30 bg-entrada/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.15em] text-entrada">
+                    <i className="pulso size-1 rounded-full bg-entrada" />{i.selo}
+                  </span>
+                )}
               </span>
               <span className="shrink-0 tabular-nums">
                 {brl(i.total)}
@@ -38,7 +43,7 @@ export function Barras({ itens, cor = "saida", vazio = "Nada no período." }: {
         );
         return (
           <li key={i.nome} className="entra-suave" style={{ "--i": n } as React.CSSProperties}
-            title={`${i.nome}: ${brl(i.total)} em ${i.qtd} lançamento${i.qtd === 1 ? "" : "s"}`}>
+            title={`${i.nome}: ${brl(i.total)} em ${i.qtd} ${i.unidade ?? "lançamento"}${i.qtd === 1 ? "" : "s"}`}>
             {i.href
               ? <Link href={i.href} className="group -mx-3 block rounded-xl px-3 py-2 transition-colors hover:bg-white/[0.03]">{conteudo}</Link>
               : <div className="group py-2">{conteudo}</div>}
