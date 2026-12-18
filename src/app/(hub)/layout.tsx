@@ -7,6 +7,7 @@ import { IconeEstoque, IconeFornecedores, IconeLoja, IconeSair, IconeVendas } fr
 import { Jarvis } from "./_ui/jarvis";
 import { Navegacao } from "./_ui/navegacao";
 import { TransicaoPagina } from "./_ui/transicao";
+import { TrocarSenha } from "./_ui/trocar-senha";
 
 const PAPEL: Record<string, string> = { proprietario: "Proprietário", admin: "Administrador", operador: "Operador" };
 
@@ -31,7 +32,7 @@ async function CartaoLoja() {
   );
 }
 
-/** Nome, papel e botão de sair. Lê a sessão, por isso fica dentro de <Suspense>. */
+/** Nome, papel, trocar senha e sair. Lê a sessão, por isso fica dentro de <Suspense>. */
 async function MenuUsuario({ compacto = false }: { compacto?: boolean }) {
   const usuario = await usuarioAtual();
   return (
@@ -45,6 +46,7 @@ async function MenuUsuario({ compacto = false }: { compacto?: boolean }) {
           <p className="text-xs text-nevoa/60">{PAPEL[usuario.papel] ?? usuario.papel}</p>
         </div>
       )}
+      <TrocarSenha />
       <form action={sair}>
         <button title="Sair" aria-label="Sair"
           className="group/sair flex size-9 items-center justify-center overflow-hidden rounded-lg text-nevoa/70 transition hover:bg-negativo/10 hover:text-negativo">
