@@ -1,8 +1,11 @@
 import { Suspense } from "react";
 import { brl, mesAnterior, mesCurto, nomeMes, nomeMesTitulo } from "@/lib/formato";
 import {
-  entradasPorCanal, listarLancamentos, mesesComDados, resumoPorMes, saidasPorCategoria, totais,
+  listarLancamentos, mesesComDados, resumoPorMes, saidasPorCategoria, totais,
 } from "@/modules/financeiro/consultas";
+import { faturamentoPorMes } from "@/modules/financeiro/faturamento";
+import { situacaoConta } from "@/modules/mercado-livre/consultas";
+import { AoVivo } from "./mercado-livre/_ui/ao-vivo";
 import {
   IconeBalanca, IconeCanal, IconeCarteira, IconeEtiqueta, IconeLista, IconeMeses, IconeRelogio, IconeSaida, IconeTendencia,
 } from "../_ui/icones";
@@ -40,21 +43,42 @@ function saudacao() {
 async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { usuario, loja } = await contexto();
   if (!loja) return <SemLoja />;
-  const meses = await mesesComDados(loja.id);
+  const [mesesLancados, faturamentos, contaMl] = await Promise.all([
+    mesesComDados(loja.id), faturamentoPorMes(loja.id), situacaoConta(loja.id),
+  ]);
+  const meses = [...new Set([...mesesLancados, ...faturamentos.map((f) => f.mes)])].sort().reverse();
   if (!meses.length) return <SemLoja />;
   const mes = escolherMes((await searchParams).mes, meses);
   const ant = mesAnterior(mes);
 
-  const [doMes, doAnterior, geral, porMes, categorias, canais, ultimos, pendentes] = await Promise.all([
+  const [caixaMes, caixaAnterior, caixaGeral, caixaPorMes, categorias, ultimos, pendentes] = await Promise.all([
     totais(loja.id, mes),
     totais(loja.id, ant),
     totais(loja.id),
     resumoPorMes(loja.id),
     saidasPorCategoria(loja.id, mes),
-    entradasPorCanal(loja.id, mes),
     listarLancamentos(loja.id, { mes }, 8),
     listarLancamentos(loja.id, { status: "pendente" }),
   ]);
+
+  // Faturamento = soma dos canais (ML ao vivo + entradas lançadas dos outros); saídas vêm dos lançamentos.
+  // Resultado = faturamento − o que os canais descontam na venda (tarifa/frete do ML) − saídas pagas.
+  const fatDe = (m: string) => faturamentos.find((f) => f.mes === m) ?? { mes: m, total: 0, descontos: 0, canais: [] };
+  const caixaDe = (m: string) => caixaPorMes.find((p) => p.mes === m);
+  const porMes = [...meses].reverse().map((m) => {
+    const f = fatDe(m), saidasPagas = caixaDe(m)?.saidasPagas ?? 0;
+    return { mes: m, faturamento: f.total, descontos: f.descontos, saidasPagas, resultado: f.total - f.descontos - saidasPagas };
+  });
+  const linha = (m: string) => porMes.find((p) => p.mes === m) ?? { mes: m, faturamento: 0, descontos: 0, saidasPagas: 0, resultado: 0 };
+  const doMes = { ...caixaMes, ...linha(mes) };
+  const doAnterior = { ...caixaAnterior, ...linha(ant) };
+  const geral = {
+    ...caixaGeral,
+    faturamento: porMes.reduce((s, p) => s + p.faturamento, 0),
+    resultado: porMes.reduce((s, p) => s + p.resultado, 0),
+  };
+  const canais = fatDe(mes).canais;
+  const temAoVivo = canais.some((c) => c.aoVivo);
   const rotAnt = mesCurto(ant);
   const idxMes = porMes.findIndex((p) => p.mes === mes);
 
@@ -62,8 +86,12 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     <div>
       <Titulo titulo={saudacao()} destaque={usuario.nome.split(" ")[0]}
         sobretitulo={<>{loja.nome} · Painel financeiro</>}
-        sub={<>Este é o retrato de <b className="font-medium text-creme">{nomeMes(mes)}</b>: quanto entrou, quanto saiu e o que ainda falta pagar.</>}>
-        <SeletorMes meses={meses} atual={mes} base="/" />
+        sub={<>Este é o retrato de <b className="font-medium text-creme">{nomeMes(mes)}</b>: quanto vendeu em todos os canais, quanto saiu e o que ainda falta pagar.</>}>
+        <div className="flex flex-col items-end gap-3">
+          {/* Com o Mercado Livre conectado, o Início também busca as vendas novas a cada 30s. */}
+          {contaMl && <AoVivo ultimaSync={contaMl.ultimaSync?.toISOString() ?? null} />}
+          <SeletorMes meses={meses} atual={mes} base="/" />
+        </div>
       </Titulo>
 
       {/* key={mes}: ao trocar de mês, tudo entra de novo com animação */}
@@ -85,7 +113,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
               {doMes.faturamento > 0
                 ? <>Margem de <b className={`font-medium ${doMes.resultado < 0 ? "text-negativo" : "text-creme"}`}>
                     {((doMes.resultado / doMes.faturamento) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</b> sobre o que foi vendido no mês.</>
-                : "Sem faturamento lançado no mês."}
+                : "Sem faturamento no mês."}
             </p>
             <div className="mt-auto pt-8">
               <Minigrafico id="fat" valores={porMes.map((p) => p.faturamento)} destaque={idxMes} />
@@ -101,7 +129,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <Indicador i={3} rotulo="Resultado" valor={doMes.resultado} negativo={doMes.resultado < 0} icone={<IconeBalanca tamanho={16} />}
             detalhe={doMes.faturamento > 0
               ? <>margem de {((doMes.resultado / doMes.faturamento) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</>
-              : "sem faturamento lançado no mês"} />
+              : "sem faturamento no mês"} />
           <Indicador i={4} rotulo="A pagar" valor={geral.aPagar} icone={<IconeRelogio tamanho={16} />}
             detalhe={<span className="inline-flex items-center gap-1.5">
               {pendentes.length > 0 && <i className="pulso size-1.5 rounded-full bg-alerta" />}
@@ -140,10 +168,18 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 
         <div className="grid items-start gap-6 lg:grid-cols-5">
           <Cartao i={8} titulo="De onde veio o dinheiro" sub={`Vendas em ${mesCurto(mes)}`} icone={<IconeCanal tamanho={16} />} className="lg:col-span-2">
-            <Barras cor="entrada" vazio="Nenhuma entrada de venda neste mês."
-              itens={canais.map((c) => ({ ...c, href: c.id ? `/lancamentos?mes=${mes}&canal=${c.id}` : undefined }))} />
+            <Barras cor="entrada" vazio="Nenhuma venda neste mês."
+              itens={canais.map((c) => ({
+                nome: c.nome, total: c.total, qtd: c.qtd,
+                selo: c.aoVivo ? "ao vivo" : undefined,
+                unidade: c.aoVivo ? "pedido" : "lançamento",
+                href: c.aoVivo ? "/mercado-livre" : c.id ? `/lancamentos?mes=${mes}&canal=${c.id}` : undefined,
+              }))} />
             <p className="mt-4 border-t border-white/[0.06] pt-4 text-xs text-nevoa/50">
-              Mercado Livre entra como saque mensal da conta Mercado Pago; TikTok entra por PIX no Nubank.
+              {temAoVivo
+                ? <>Canais <b className="font-medium text-creme">ao vivo</b> somam as vendas direto do canal (sem cancelados) e se atualizam sozinhos.
+                    Os demais vêm das entradas lançadas.{doMes.descontos > 0 && <> O resultado já desconta {brl(doMes.descontos)} de tarifas e fretes do Mercado Livre.</>}</>
+                : <>Canais sem integração vêm das entradas lançadas. Conecte o Mercado Livre para as vendas entrarem sozinhas.</>}
             </p>
           </Cartao>
           <Cartao i={9} titulo="Contas a pagar" sub="Pendentes em todos os meses" icone={<IconeCarteira tamanho={16} />} className="lg:col-span-3"
