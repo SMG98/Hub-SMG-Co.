@@ -6,9 +6,9 @@ const RENOVAR_APOS_SEG = 60;
 
 /**
  * Requisições automáticas (sem o usuário mexer) não contam como uso,
- * senão a tela do Mercado Livre aberta manteria o HUB logado para sempre.
+ * senão a tela do Mercado Livre ou da Shopee aberta manteria o HUB logado para sempre.
  */
-const AUTOMATICAS = new Set(["/mercado-livre/sincronizar"]);
+const AUTOMATICAS = new Set(["/mercado-livre/sincronizar", "/shopee/sincronizar"]);
 
 /**
  * Checagem rápida: sem sessão válida, tudo vai para /login.

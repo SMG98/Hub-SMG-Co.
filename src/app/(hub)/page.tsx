@@ -5,7 +5,8 @@ import {
 } from "@/modules/financeiro/consultas";
 import { faturamentoPorMes } from "@/modules/financeiro/faturamento";
 import { situacaoConta } from "@/modules/mercado-livre/consultas";
-import { AoVivo } from "./mercado-livre/_ui/ao-vivo";
+import { situacaoConta as situacaoShopee } from "@/modules/shopee/consultas";
+import { AoVivo } from "./_ui/ao-vivo";
 import {
   IconeBalanca, IconeCanal, IconeCarteira, IconeEtiqueta, IconeLista, IconeMeses, IconeRelogio, IconeSaida, IconeTendencia,
 } from "../_ui/icones";
@@ -43,9 +44,16 @@ function saudacao() {
 async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { usuario, loja } = await contexto();
   if (!loja) return <SemLoja />;
-  const [mesesLancados, faturamentos, contaMl] = await Promise.all([
-    mesesComDados(loja.id), faturamentoPorMes(loja.id), situacaoConta(loja.id),
+  const [mesesLancados, faturamentos, contaMl, contaShopee] = await Promise.all([
+    mesesComDados(loja.id), faturamentoPorMes(loja.id), situacaoConta(loja.id), situacaoShopee(loja.id),
   ]);
+  // Canais conectados: o Início também busca as vendas novas deles a cada 30s.
+  const aoVivo = [
+    ...(contaMl ? [{ url: "/mercado-livre/sincronizar", nome: "Mercado Livre", ultimaSync: contaMl.ultimaSync }] : []),
+    ...(contaShopee ? [{ url: "/shopee/sincronizar", nome: "Shopee", ultimaSync: contaShopee.ultimaSync }] : []),
+  ];
+  const ultimaSync = aoVivo.map((a) => a.ultimaSync).filter((d): d is Date => !!d)
+    .sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
   const meses = [...new Set([...mesesLancados, ...faturamentos.map((f) => f.mes)])].sort().reverse();
   if (!meses.length) return <SemLoja />;
   const mes = escolherMes((await searchParams).mes, meses);
@@ -88,8 +96,9 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         sobretitulo={<>{loja.nome} · Painel financeiro</>}
         sub={<>Este é o retrato de <b className="font-medium text-creme">{nomeMes(mes)}</b>: quanto vendeu em todos os canais, quanto saiu e o que ainda falta pagar.</>}>
         <div className="flex flex-col items-end gap-3">
-          {/* Com o Mercado Livre conectado, o Início também busca as vendas novas a cada 30s. */}
-          {contaMl && <AoVivo ultimaSync={contaMl.ultimaSync?.toISOString() ?? null} />}
+          {aoVivo.length > 0 && (
+            <AoVivo ultimaSync={ultimaSync?.toISOString() ?? null} fontes={aoVivo.map(({ url, nome }) => ({ url, nome }))} />
+          )}
           <SeletorMes meses={meses} atual={mes} base="/" />
         </div>
       </Titulo>
@@ -173,13 +182,13 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
                 nome: c.nome, total: c.total, qtd: c.qtd,
                 selo: c.aoVivo ? "ao vivo" : undefined,
                 unidade: c.aoVivo ? "pedido" : "lançamento",
-                href: c.aoVivo ? "/mercado-livre" : c.id ? `/lancamentos?mes=${mes}&canal=${c.id}` : undefined,
+                href: c.aoVivo ? c.pagina : c.id ? `/lancamentos?mes=${mes}&canal=${c.id}` : undefined,
               }))} />
             <p className="mt-4 border-t border-white/[0.06] pt-4 text-xs text-nevoa/50">
               {temAoVivo
                 ? <>Canais <b className="font-medium text-creme">ao vivo</b> somam as vendas direto do canal (sem cancelados) e se atualizam sozinhos.
-                    Os demais vêm das entradas lançadas.{doMes.descontos > 0 && <> O resultado já desconta {brl(doMes.descontos)} de tarifas e fretes do Mercado Livre.</>}</>
-                : <>Canais sem integração vêm das entradas lançadas. Conecte o Mercado Livre para as vendas entrarem sozinhas.</>}
+                    Os demais vêm das entradas lançadas.{doMes.descontos > 0 && <> O resultado já desconta {brl(doMes.descontos)} de tarifas, taxas e fretes que os canais seguram antes do repasse.</>}</>
+                : <>Canais sem integração vêm das entradas lançadas. Conecte o Mercado Livre e a Shopee para as vendas entrarem sozinhas.</>}
             </p>
           </Cartao>
           <Cartao i={9} titulo="Contas a pagar" sub="Pendentes em todos os meses" icone={<IconeCarteira tamanho={16} />} className="lg:col-span-3"
