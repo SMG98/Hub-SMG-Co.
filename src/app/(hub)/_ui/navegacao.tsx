@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ViewTransition, type CSSProperties } from "react";
-import { IconeAperto, IconeCadastros, IconeInicio, IconeLancamentos, IconeMeses, IconeRelatorio, IconeVendas } from "../../_ui/icones";
+import { IconeAperto, IconeCadastros, IconeFornecedores, IconeInicio, IconeLancamentos, IconeMeses, IconeRelatorio, IconeVendas } from "../../_ui/icones";
 
 export const ITENS = [
   { href: "/", rotulo: "Início", Icone: IconeInicio },
   { href: "/lancamentos", rotulo: "Lançamentos", Icone: IconeLancamentos },
   { href: "/meses", rotulo: "Mês a mês", Icone: IconeMeses },
   { href: "/relatorios", rotulo: "Relatórios", Icone: IconeRelatorio },
+  { href: "/fornecedores", rotulo: "Fornecedores", Icone: IconeFornecedores },
   { href: "/cadastros", rotulo: "Cadastros", Icone: IconeCadastros },
   { href: "/mercado-livre", rotulo: "Mercado Livre", Icone: IconeAperto },
   { href: "/shopee", rotulo: "Shopee", Icone: IconeVendas },

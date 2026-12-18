@@ -23,16 +23,18 @@ export default function Cadastros() {
 type Linha = { id: string; nome: string; qtd: number; total: number; ativo: boolean };
 
 /** Tabela de um cadastro: nome, quantos lançamentos e quanto somam. */
-function Lista({ itens, filtro, rotuloTotal = "Total" }: { itens: Linha[]; filtro?: string; rotuloTotal?: string }) {
+function Lista({ itens, filtro, rotuloTotal = "Total", link }: { itens: Linha[]; filtro?: string; rotuloTotal?: string; link?: (id: string) => string }) {
   return (
     <ul className="divide-y divide-white/[0.04] text-sm">
       <li className="flex justify-between pb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/45">
         <span>Nome</span><span>{rotuloTotal}</span>
       </li>
       {itens.map((i, n) => {
-        const nome = filtro && i.qtd
-          ? <Link href={`/lancamentos?${filtro}=${i.id}`} className="link-sutil">{i.nome}</Link>
-          : i.nome;
+        const nome = link
+          ? <Link href={link(i.id)} className="link-sutil">{i.nome}</Link>
+          : filtro && i.qtd
+            ? <Link href={`/lancamentos?${filtro}=${i.id}`} className="link-sutil">{i.nome}</Link>
+            : i.nome;
         return (
           <li key={i.id} className={`entra-suave -mx-3 flex items-baseline justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/[0.025] ${i.qtd ? "" : "text-nevoa/40"}`}
             style={{ "--i": n } as React.CSSProperties}>
@@ -63,7 +65,10 @@ async function Conteudo() {
           <Lista itens={c.canais} filtro="canal" rotuloTotal="Faturado" />
         </Cartao>
         <Cartao i={3} titulo="Fornecedores" sub={`${c.fornecedores.length} cadastrado${c.fornecedores.length === 1 ? "" : "s"}`} icone={<IconeFornecedores tamanho={16} />} elevavel>
-          <Lista itens={c.fornecedores} filtro="fornecedor" rotuloTotal="Pago" />
+          <Lista itens={c.fornecedores} rotuloTotal="Pago" link={(id) => `/fornecedores?f=${id}`} />
+          <p className="mt-4 border-t border-white/[0.06] pt-4 text-xs text-nevoa/50">
+            Cadastrar, editar e registrar pagamentos: <Link href="/fornecedores" className="link-sutil text-champanhe-claro">Fornecedores</Link>.
+          </p>
         </Cartao>
       </div>
 

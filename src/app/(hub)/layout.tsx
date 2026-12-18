@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual } from "@/modules/financeiro/consultas";
 import { sair } from "../login/actions";
-import { IconeEstoque, IconeFornecedores, IconeLoja, IconeSair, IconeVendas } from "../_ui/icones";
+import { IconeEstoque, IconeLoja, IconeSair, IconeVendas } from "../_ui/icones";
 import { Jarvis } from "./_ui/jarvis";
 import { Navegacao } from "./_ui/navegacao";
 import { TransicaoPagina } from "./_ui/transicao";
@@ -66,7 +66,6 @@ async function JarvisDoUsuario() {
 const EM_BREVE = [
   { rotulo: "Estoque", Icone: IconeEstoque },
   { rotulo: "Vendas", Icone: IconeVendas },
-  { rotulo: "Fornecedores", Icone: IconeFornecedores },
 ];
 
 function Marca() {
@@ -97,11 +96,11 @@ export default function HubLayout({ children }: LayoutProps<"/">) {
         <Navegacao />
 
         <p className="entra mb-2 mt-8 px-3 text-[10px] font-medium uppercase tracking-[0.25em] text-nevoa/40"
-          style={{ "--i": 9 } as React.CSSProperties}>Em breve</p>
+          style={{ "--i": 10 } as React.CSSProperties}>Em breve</p>
         <ul className="space-y-0.5">
           {EM_BREVE.map(({ rotulo, Icone }, i) => (
             <li key={rotulo} className="entra flex cursor-not-allowed items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm text-nevoa/35"
-              style={{ "--i": 10 + i } as React.CSSProperties} title="Módulo previsto para as próximas etapas">
+              style={{ "--i": 11 + i } as React.CSSProperties} title="Módulo previsto para as próximas etapas">
               <Icone className="shrink-0" />
               {rotulo}
               <span className="ml-auto rounded-full border border-white/[0.06] px-2 py-0.5 text-[9px] uppercase tracking-wider">breve</span>

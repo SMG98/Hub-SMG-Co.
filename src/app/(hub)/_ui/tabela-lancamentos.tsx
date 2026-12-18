@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { brl, dataBR, mesCurto } from "@/lib/formato";
 import type { Lancamento } from "@/modules/financeiro/consultas";
+import { BotaoPagar } from "./botao-pagar";
 
 /** Lista de lançamentos. `compacta` esconde colunas secundárias (para o Início). */
 export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamento[]; compacta?: boolean }) {
@@ -43,14 +45,23 @@ export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamen
                   </span>
                   {l.naoFaturamento && <span className="ml-2 rounded-full bg-white/[0.05] px-2 py-1 text-[10px] uppercase tracking-wider text-nevoa ring-1 ring-white/10">não é venda</span>}
                 </td>
-                {!compacta && <td className={`${td} text-nevoa/70`}>{l.fornecedor ?? "—"}</td>}
+                {!compacta && (
+                  <td className={`${td} text-nevoa/70`}>
+                    {l.fornecedor && l.fornecedorId
+                      ? <Link href={`/fornecedores?f=${l.fornecedorId}`} className="link-sutil">{l.fornecedor}</Link>
+                      : "—"}
+                  </td>
+                )}
                 {!compacta && <td className={`${td} whitespace-nowrap text-nevoa/70`}>{[l.conta, l.meio].filter(Boolean).join(" · ") || "—"}</td>}
                 <td className={`${td} whitespace-nowrap pr-6 text-right font-medium tabular-nums ${entrada ? "text-[#9cc8f6]" : ""}`}>
                   {entrada ? "+ " : "− "}{brl(l.valor)}
                   {l.status === "pendente" && (
-                    <p className="mt-1 flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-alerta">
-                      <i className="pulso size-1.5 rounded-full bg-alerta" />a pagar
-                    </p>
+                    <div className="mt-1.5 flex flex-col items-end gap-1.5">
+                      <p className="flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-alerta">
+                        <i className="pulso size-1.5 rounded-full bg-alerta" />{entrada ? "a receber" : "a pagar"}
+                      </p>
+                      <BotaoPagar id={l.id} rotulo={entrada ? "Recebido" : "Pagar"} />
+                    </div>
                   )}
                 </td>
               </tr>

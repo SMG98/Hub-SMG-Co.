@@ -85,11 +85,11 @@ export const FERRAMENTAS: Tool[] = [
     description:
       "Abre uma tela do HUB para o usuário ver. Use quando ele pedir para abrir, mostrar, ir para ou ver uma tela. " +
       "inicio = painel inicial; lancamentos = lista de lançamentos; recorrentes = despesas recorrentes; meses = mês a mês; " +
-      "relatorios = relatório do mês; cadastros = categorias, fornecedores etc.; mercado_livre = vendas do Mercado Livre.",
+      "relatorios = relatório do mês; cadastros = categorias, contas etc.; fornecedores = fornecedores, pagamentos e contas a pagar deles; mercado_livre = vendas do Mercado Livre.",
     input_schema: {
       type: "object",
       properties: {
-        pagina: { type: "string", enum: ["inicio", "lancamentos", "recorrentes", "meses", "relatorios", "cadastros", "mercado_livre"] },
+        pagina: { type: "string", enum: ["inicio", "lancamentos", "recorrentes", "meses", "relatorios", "cadastros", "fornecedores", "mercado_livre"] },
         mes: { type: ["string", "null"], description: "AAAA-MM para abrir já no mês, ou null." },
       },
       required: ["pagina", "mes"],
@@ -105,6 +105,7 @@ const ROTAS: Record<string, string> = {
   meses: "/meses",
   relatorios: "/relatorios",
   cadastros: "/cadastros",
+  fornecedores: "/fornecedores",
   mercado_livre: "/mercado-livre",
 };
 
