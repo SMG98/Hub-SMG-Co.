@@ -46,3 +46,4 @@ export const IconeRaio = (p: P) => <Base {...p}><path d="M13 2 3 14h9l-1 8 10-12
 export const IconeAtualizar = (p: P) => <Base {...p}><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" /><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" /><path d="M21 3v5h-5" /><path d="M3 21v-5h5" /></Base>;
 export const IconeCopiar = (p: P) => <Base {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></Base>;
 export const IconeCheck = (p: P) => <Base {...p}><path d="m5 12 5 5 9-10" /></Base>;
+export const IconeChave = (p: P) => <Base {...p}><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.8-9.8" /><path d="m17 6 3 3" /><path d="m14.5 8.5 2 2" /></Base>;
