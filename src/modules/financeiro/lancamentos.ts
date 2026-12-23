@@ -45,6 +45,45 @@ export async function registrarLancamento(
   });
 }
 
+/** Dados atuais de um lançamento da loja (nulo se não existir). */
+export async function buscarLancamento(lojaId: string, id: string) {
+  const L = schema.lancamentos;
+  const [l] = await db.select().from(L).where(and(eq(L.id, id), eq(L.lojaId, lojaId)));
+  return l ?? null;
+}
+
+/**
+ * Corrige um lançamento já salvo. Nem o mês em que ele estava nem o mês da nova data podem
+ * estar fechados. As REFs passam a ser exatamente as informadas. Devolve nulo se não existir.
+ */
+export async function editarLancamento(
+  id: string,
+  dados: Omit<NovoLancamento, "id" | "fornecedorId">,
+  extras: { fornecedor?: string; refs?: string[] } = {},
+) {
+  const L = schema.lancamentos;
+  const LP = schema.lancamentoProdutos;
+  const atual = await buscarLancamento(dados.lojaId, id);
+  if (!atual) return null;
+  await garantirMesAberto(dados.lojaId, atual.data);
+  await garantirMesAberto(dados.lojaId, dados.data);
+  return db.transaction(async (tx) => {
+    const fornecedorId = await idDoFornecedor(tx, extras.fornecedor);
+    const [row] = await tx.update(L).set({
+      ...dados,
+      fornecedorId,
+      // A conta escolhida à mão deixa de ser "inferida na importação".
+      contaInferida: atual.contaInferida && dados.contaId === atual.contaId,
+      // Só saída pode ser o pagamento de uma despesa recorrente.
+      ...(dados.tipo === "entrada" ? { recorrenciaId: null, recorrenciaMes: null } : {}),
+    }).where(and(eq(L.id, id), eq(L.lojaId, dados.lojaId))).returning();
+    if (!row) return null;
+    await tx.delete(LP).where(eq(LP.lancamentoId, id));
+    await ligarRefs(tx, id, dados.lojaId, fornecedorId, extras.refs);
+    return row;
+  });
+}
+
 /** Id do fornecedor pelo nome (sem diferenciar maiúsculas); cria o cadastro se não existir. */
 export async function idDoFornecedor(tx: Tx, nome?: string | null) {
   const nomeForn = nome?.trim();

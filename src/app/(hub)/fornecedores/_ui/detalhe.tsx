@@ -6,6 +6,7 @@ import { fornecedorDetalhe } from "@/modules/financeiro/fornecedores";
 import { IconeChevronEsq, IconeFornecedores, IconeLista, IconeMeses, IconeRelogio, IconeSaida } from "../../../_ui/icones";
 import { Cartao, Indicador, SemLoja } from "../../_ui/basicos";
 import { contexto } from "../../_ui/contexto";
+import { EditorLancamentos } from "../../_ui/editar-lancamento";
 import { TabelaLancamentos } from "../../_ui/tabela-lancamentos";
 import { FormFornecedor } from "./form-fornecedor";
 import { NovoPagamento } from "./novo-pagamento";
@@ -27,7 +28,7 @@ export async function DetalheFornecedor({ id }: { id: string }) {
   const mesAtual = f.hoje.slice(0, 7);
 
   return (
-    <>
+    <EditorLancamentos opcoes={opcoes}>
       <Link href="/fornecedores" className="link-seta entra mb-6 inline-flex! flex-row-reverse">
         Todos os fornecedores<IconeChevronEsq tamanho={13} />
       </Link>
@@ -105,6 +106,6 @@ export async function DetalheFornecedor({ id }: { id: string }) {
           <TabelaLancamentos itens={pagos} />
         </Cartao>
       </div>
-    </>
+    </EditorLancamentos>
   );
 }

@@ -7,6 +7,7 @@ import {
 import { IconeBusca, IconeFiltro, IconeLista, IconeX } from "../../_ui/icones";
 import { Cartao, Carregando, Indicador, SemLoja, Titulo } from "../_ui/basicos";
 import { contexto } from "../_ui/contexto";
+import { EditorLancamentos } from "../_ui/editar-lancamento";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
 import { painelRecorrencias } from "@/modules/financeiro/recorrencias";
 import { Abas } from "./abas";
@@ -165,7 +166,7 @@ async function Lista({ lojaId, sp }: { lojaId: string; sp: Busca }) {
       </div>
 
       <Cartao i={6} titulo="Lançamentos" sub={`${itens.length} encontrado${itens.length === 1 ? "" : "s"}`} icone={<IconeLista tamanho={16} />}>
-        <TabelaLancamentos itens={itens} />
+        <EditorLancamentos opcoes={op}><TabelaLancamentos itens={itens} /></EditorLancamentos>
       </Cartao>
     </div>
   );

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { brl, mesAnterior, mesCurto, nomeMes, nomeMesTitulo } from "@/lib/formato";
 import {
-  listarLancamentos, mesesComDados, resumoPorMes, saidasPorCategoria, totais,
+  listarLancamentos, mesesComDados, opcoesDeFiltro, resumoPorMes, saidasPorCategoria, totais,
 } from "@/modules/financeiro/consultas";
 import { faturamentoPorMes } from "@/modules/financeiro/faturamento";
 import { situacaoConta } from "@/modules/mercado-livre/consultas";
@@ -18,6 +18,7 @@ import { GraficoMensal } from "./_ui/grafico-mensal";
 import { escolherMes } from "./_ui/mes";
 import { Minigrafico } from "./_ui/minigrafico";
 import { SeletorMes } from "./_ui/seletor-mes";
+import { EditorLancamentos } from "./_ui/editar-lancamento";
 import { TabelaLancamentos } from "./_ui/tabela-lancamentos";
 
 export default function Inicio(props: PageProps<"/">) {
@@ -59,7 +60,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const mes = escolherMes((await searchParams).mes, meses);
   const ant = mesAnterior(mes);
 
-  const [caixaMes, caixaAnterior, caixaGeral, caixaPorMes, categorias, ultimos, pendentes] = await Promise.all([
+  const [caixaMes, caixaAnterior, caixaGeral, caixaPorMes, categorias, ultimos, pendentes, opcoes] = await Promise.all([
     totais(loja.id, mes),
     totais(loja.id, ant),
     totais(loja.id),
@@ -67,6 +68,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     saidasPorCategoria(loja.id, mes),
     listarLancamentos(loja.id, { mes }, 8),
     listarLancamentos(loja.id, { status: "pendente" }),
+    opcoesDeFiltro(loja.id),
   ]);
 
   // Faturamento = soma dos canais (ML ao vivo + entradas lançadas dos outros); saídas vêm dos lançamentos.
@@ -91,7 +93,7 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const idxMes = porMes.findIndex((p) => p.mes === mes);
 
   return (
-    <div>
+    <EditorLancamentos opcoes={opcoes}>
       <Titulo titulo={saudacao()} destaque={usuario.nome.split(" ")[0]}
         sobretitulo={<>{loja.nome} · Painel financeiro</>}
         sub={<>Este é o retrato de <b className="font-medium text-creme">{nomeMes(mes)}</b>: quanto vendeu em todos os canais, quanto saiu e o que ainda falta pagar.</>}>
@@ -204,6 +206,6 @@ async function Painel({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <TabelaLancamentos itens={ultimos} compacta />
         </Cartao>
       </div>
-    </div>
+    </EditorLancamentos>
   );
 }

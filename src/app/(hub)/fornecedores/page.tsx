@@ -6,6 +6,7 @@ import { painelFornecedores, type PainelFornecedores } from "@/modules/financeir
 import { IconeCheck, IconeFornecedores, IconeLista, IconeRelogio, IconeSaida } from "../../_ui/icones";
 import { Cartao, Carregando, Indicador, LinkSeta, SemLoja, Titulo, ordem } from "../_ui/basicos";
 import { contexto } from "../_ui/contexto";
+import { EditorLancamentos } from "../_ui/editar-lancamento";
 import { Minigrafico } from "../_ui/minigrafico";
 import { TabelaLancamentos } from "../_ui/tabela-lancamentos";
 import { FormFornecedor } from "./_ui/form-fornecedor";
@@ -57,16 +58,17 @@ async function Botoes() {
 async function Conteudo() {
   const { loja } = await contexto();
   if (!loja) return <SemLoja />;
-  const [painel, pendentes, recentes] = await Promise.all([
+  const [painel, pendentes, recentes, opcoes] = await Promise.all([
     painelFornecedores(loja.id),
     listarLancamentos(loja.id, { comFornecedor: true, status: "pendente", tipo: "saida" }, 200),
     listarLancamentos(loja.id, { comFornecedor: true, status: "pago", tipo: "saida" }, 12),
+    opcoesDeFiltro(loja.id),
   ]);
   const t = painel.totais;
   const vencidos = pendentes.filter((p) => p.data < painel.hoje).length;
 
   return (
-    <div className="space-y-6">
+    <EditorLancamentos opcoes={opcoes}><div className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador i={1} rotulo="Pago este mês" valor={t.pagoMes} icone={<IconeSaida tamanho={16} />}
           detalhe={`em ${nomeMes(painel.mes)}`} />
@@ -94,7 +96,7 @@ async function Conteudo() {
       <Cartao i={7} titulo="Últimos pagamentos" sub="Pagamentos a fornecedores já feitos, mais recentes primeiro." icone={<IconeLista tamanho={16} />}>
         <TabelaLancamentos itens={recentes} />
       </Cartao>
-    </div>
+    </div></EditorLancamentos>
   );
 }
 
