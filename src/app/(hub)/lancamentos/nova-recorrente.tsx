@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import { IconeCheck, IconeMais, IconeRepetir, IconeCartao, IconeX } from "../../_ui/icones";
 import { salvarRecorrente, type EstadoNovaRecorrente } from "./actions";
-import type { OpcoesLancamento } from "./novo-lancamento";
+import type { OpcoesLancamento } from "./campos-lancamento";
 
 const rotulo = "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-nevoa/55";
 const campo = "campo h-11 px-3.5 text-sm";

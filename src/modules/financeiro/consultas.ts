@@ -178,7 +178,15 @@ export async function listarLancamentos(lojaId: string, f: FiltrosLancamentos = 
       status: L.status,
       competencia: L.competencia,
       obs: L.obs,
+      pedidos: L.pedidos,
+      pares: L.pares,
+      amostraValor: L.amostraValor,
+      link: L.link,
       naoFaturamento: L.naoFaturamento,
+      categoriaId: L.categoriaId,
+      canalId: L.canalId,
+      contaId: L.contaId,
+      meioId: L.meioId,
       categoria: categorias.nome,
       canal: canais.nome,
       conta: contas.nome,
@@ -199,7 +207,7 @@ export async function listarLancamentos(lojaId: string, f: FiltrosLancamentos = 
     .where(and(...conds))
     .orderBy(desc(L.data), desc(L.criadoEm))
     .limit(limite);
-  return rows.map((r) => ({ ...r, valor: Number(r.valor) }));
+  return rows.map((r) => ({ ...r, valor: Number(r.valor), amostraValor: r.amostraValor === null ? null : Number(r.amostraValor) }));
 }
 
 export type Lancamento = Awaited<ReturnType<typeof listarLancamentos>>[number];

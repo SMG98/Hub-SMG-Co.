@@ -3,7 +3,9 @@
 import { refresh } from "next/cache";
 import { usuarioAtual } from "@/lib/auth/sessao";
 import { lojaAtual, opcoesDeFiltro } from "@/modules/financeiro/consultas";
-import { criarLancamento, darBaixa, MesFechadoError, registrarLancamento } from "@/modules/financeiro/lancamentos";
+import {
+  buscarLancamento, criarLancamento, darBaixa, editarLancamento, MesFechadoError, registrarLancamento,
+} from "@/modules/financeiro/lancamentos";
 import { criarRecorrencia, dadosParaLancar, hojeBR, ultimoMesParcela } from "@/modules/financeiro/recorrencias";
 
 export type EstadoLancamento = {
@@ -28,63 +30,83 @@ function lerValor(bruto: string): number | null {
 
 const dataValida = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
 
-export async function salvarLancamento(anterior: EstadoLancamento, form: FormData): Promise<EstadoLancamento> {
-  await usuarioAtual();
-  const loja = await lojaAtual();
-  if (!loja) return { ...anterior, erro: "Nenhuma loja cadastrada." };
-
+/** Lê e confere os campos do formulário de lançamento (o mesmo para criar e editar). */
+async function lerLancamento(
+  lojaId: string, form: FormData, atual?: { tipo: string; categoriaId: string | null; canalId: string | null },
+) {
   const txt = (k: string, max = 200) => String(form.get(k) ?? "").trim().slice(0, max);
-  const tipo = txt("tipo") === "entrada" ? "entrada" : "saida";
+  const tipo = txt("tipo") === "entrada" ? "entrada" as const : "saida" as const;
   const data = txt("data");
   const valor = lerValor(txt("valor", 30));
-  const erro = (m: string) => ({ ...anterior, erro: m });
 
-  if (!dataValida(data)) return erro("Escolha a data do lançamento.");
-  if (valor === null || valor <= 0) return erro("Digite o valor, por exemplo 1.250,90.");
-  if (valor >= 1e12) return erro("Esse valor é grande demais. Confira os números.");
+  if (!dataValida(data)) return { erro: "Escolha a data do lançamento." };
+  if (valor === null || valor <= 0) return { erro: "Digite o valor, por exemplo 1.250,90." };
+  if (valor >= 1e12) return { erro: "Esse valor é grande demais. Confira os números." };
 
   // Só aceita cadastros que valem para esta loja.
-  const op = await opcoesDeFiltro(loja.id);
+  const op = await opcoesDeFiltro(lojaId);
   const escolha = (k: string, lista: { id: string }[]) => {
     const v = txt(k, 40);
     return lista.some((x) => x.id === v) ? v : null;
   };
   const categoriaId = tipo === "saida" ? escolha("categoria", op.categorias) : null;
   const canalId = tipo === "entrada" ? escolha("canal", op.canais) : null;
-  if (tipo === "saida" && !categoriaId) return erro("Escolha a categoria da saída.");
-  if (tipo === "entrada" && !canalId) return erro("Escolha o canal de onde veio a entrada.");
+  // Lançamento antigo que já não tinha categoria/canal pode continuar sem.
+  const mesmoTipo = atual?.tipo === tipo;
+  if (tipo === "saida" && !categoriaId && !(mesmoTipo && !atual?.categoriaId)) return { erro: "Escolha a categoria da saída." };
+  if (tipo === "entrada" && !canalId && !(mesmoTipo && !atual?.canalId)) return { erro: "Escolha o canal de onde veio a entrada." };
 
   const competencia = txt("competencia", 7);
+  if (competencia && !/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)) return { erro: "Confira o mês de competência." };
   const inteiro = (k: string) => {
-    const n = Number(txt(k, 9));
-    return txt(k) && Number.isInteger(n) && n >= 0 ? n : null;
+    const t = txt(k, 9);
+    return t === "" ? null : /^\d+$/.test(t) ? Number(t) : undefined;
   };
+  const pedidos = inteiro("pedidos");
+  const pares = inteiro("pares");
+  if (pedidos === undefined || pares === undefined) return { erro: "Pedidos e pares precisam ser números inteiros." };
   const amostra = lerValor(txt("amostraValor", 30));
+  if (amostra === null && txt("amostraValor")) return { erro: "Confira o valor da amostra, por exemplo 89,90." };
   const refs = txt("refs", 300).split(/[,;\n]/).map((r) => r.trim().toUpperCase()).filter(Boolean).slice(0, 20);
 
+  return {
+    valor,
+    dados: {
+      lojaId,
+      tipo,
+      data,
+      valor: valor.toFixed(2),
+      descricao: txt("descricao") || null,
+      categoriaId,
+      canalId,
+      contaId: escolha("conta", op.contas),
+      meioId: escolha("meio", op.meios),
+      status: txt("status") === "pendente" ? "pendente" as const : "pago" as const,
+      competencia: competencia || null,
+      pedidos,
+      pares,
+      amostraValor: amostra !== null ? amostra.toFixed(2) : null,
+      link: txt("link", 500) || null,
+      obs: txt("obs", 1000) || null,
+      naoFaturamento: tipo === "entrada" && form.get("naoFaturamento") === "on",
+    },
+    extras: { fornecedor: txt("fornecedor", 120), refs },
+  };
+}
+
+const resumoDe = (tipo: "entrada" | "saida", valor: number, feito: string) =>
+  `${tipo === "entrada" ? "Entrada" : "Saída"} de ${valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} ${feito}.`;
+
+export async function salvarLancamento(anterior: EstadoLancamento, form: FormData): Promise<EstadoLancamento> {
+  await usuarioAtual();
+  const loja = await lojaAtual();
+  const erro = (m: string) => ({ ...anterior, erro: m });
+  if (!loja) return erro("Nenhuma loja cadastrada.");
+  const lido = await lerLancamento(loja.id, form);
+  if (lido.erro !== undefined) return erro(lido.erro);
+
   try {
-    await registrarLancamento(
-      {
-        lojaId: loja.id,
-        tipo,
-        data,
-        valor: valor.toFixed(2),
-        descricao: txt("descricao") || null,
-        categoriaId,
-        canalId,
-        contaId: escolha("conta", op.contas),
-        meioId: escolha("meio", op.meios),
-        status: txt("status") === "pendente" ? "pendente" : "pago",
-        competencia: /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) ? competencia : null,
-        pedidos: inteiro("pedidos"),
-        pares: inteiro("pares"),
-        amostraValor: amostra !== null ? amostra.toFixed(2) : null,
-        link: txt("link", 500) || null,
-        obs: txt("obs", 1000) || null,
-        naoFaturamento: tipo === "entrada" && form.get("naoFaturamento") === "on",
-      },
-      { fornecedor: txt("fornecedor", 120), refs },
-    );
+    await registrarLancamento(lido.dados, lido.extras);
   } catch (e) {
     if (e instanceof MesFechadoError) return erro(e.message);
     console.error(e);
@@ -92,12 +114,37 @@ export async function salvarLancamento(anterior: EstadoLancamento, form: FormDat
   }
 
   refresh();
-  const valorBR = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   return {
     salvos: (anterior.salvos ?? 0) + 1,
-    resumo: `${tipo === "entrada" ? "Entrada" : "Saída"} de ${valorBR} salva.`,
+    resumo: resumoDe(lido.dados.tipo, lido.valor, "salva"),
     outro: form.get("depois") === "outro",
   };
+}
+
+export type EstadoEdicao = { erro?: string; ok?: string };
+
+/** Corrige um lançamento que já existe. */
+export async function atualizarLancamento(_: EstadoEdicao, form: FormData): Promise<EstadoEdicao> {
+  await usuarioAtual();
+  const loja = await lojaAtual();
+  if (!loja) return { erro: "Nenhuma loja cadastrada." };
+  const id = String(form.get("id") ?? "");
+  const naoAchei = { erro: "Não achei esse lançamento. Atualize a página e tente de novo." };
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return naoAchei;
+
+  try {
+    const atual = await buscarLancamento(loja.id, id);
+    if (!atual) return naoAchei;
+    const lido = await lerLancamento(loja.id, form, atual);
+    if (lido.erro !== undefined) return { erro: lido.erro };
+    if (!(await editarLancamento(id, lido.dados, lido.extras))) return naoAchei;
+    refresh();
+    return { ok: resumoDe(lido.dados.tipo, lido.valor, "atualizada") };
+  } catch (e) {
+    if (e instanceof MesFechadoError) return { erro: e.message };
+    console.error(e);
+    return { erro: "Não consegui salvar agora. Tente de novo em alguns segundos." };
+  }
 }
 
 export type EstadoRecorrente = { erro?: string; ok?: string };

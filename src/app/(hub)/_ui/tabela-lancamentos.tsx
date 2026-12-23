@@ -2,8 +2,12 @@ import Link from "next/link";
 import { brl, dataBR, mesCurto } from "@/lib/formato";
 import type { Lancamento } from "@/modules/financeiro/consultas";
 import { BotaoPagar } from "./botao-pagar";
+import { BotaoEditar } from "./editar-lancamento";
 
-/** Lista de lançamentos. `compacta` esconde colunas secundárias (para o Início). */
+/**
+ * Lista de lançamentos. `compacta` esconde colunas secundárias (para o Início).
+ * O lápis de editar abre a janela do <EditorLancamentos> que envolve a página.
+ */
 export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamento[]; compacta?: boolean }) {
   if (!itens.length) return <p className="text-sm text-nevoa/60">Nenhum lançamento.</p>;
   const th = "px-3 pb-3 text-left text-[10px] font-semibold uppercase tracking-[0.2em] text-nevoa/45";
@@ -18,7 +22,8 @@ export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamen
             <th className={th}>{compacta ? "Categoria" : "Categoria / canal"}</th>
             {!compacta && <th className={th}>Fornecedor</th>}
             {!compacta && <th className={th}>Conta · meio</th>}
-            <th className={`${th} pr-6 text-right`}>Valor</th>
+            <th className={`${th} text-right`}>Valor</th>
+            <th className="w-12 pb-3 pr-6"><span className="sr-only">Editar</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-white/[0.04]">
@@ -53,7 +58,7 @@ export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamen
                   </td>
                 )}
                 {!compacta && <td className={`${td} whitespace-nowrap text-nevoa/70`}>{[l.conta, l.meio].filter(Boolean).join(" · ") || "—"}</td>}
-                <td className={`${td} whitespace-nowrap pr-6 text-right font-medium tabular-nums ${entrada ? "text-[#9cc8f6]" : ""}`}>
+                <td className={`${td} whitespace-nowrap text-right font-medium tabular-nums ${entrada ? "text-[#9cc8f6]" : ""}`}>
                   {entrada ? "+ " : "− "}{brl(l.valor)}
                   {l.status === "pendente" && (
                     <div className="mt-1.5 flex flex-col items-end gap-1.5">
@@ -64,6 +69,7 @@ export function TabelaLancamentos({ itens, compacta = false }: { itens: Lancamen
                     </div>
                   )}
                 </td>
+                <td className="py-2.5 pr-6 text-right align-top"><BotaoEditar lancamento={l} /></td>
               </tr>
             );
           })}
